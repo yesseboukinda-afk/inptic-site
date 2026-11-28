@@ -1,7 +1,8 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
-import { Analytics, type BeforeSendEvent } from '@vercel/analytics/next';
+import type { BeforeSendEvent } from '@vercel/analytics/next';
 import { useTranslation } from 'react-i18next';
 import {
   COOKIE_PREFERENCES_EVENT,
@@ -10,6 +11,11 @@ import {
   type CookieConsent as CookieConsentValue,
 } from '@/lib/cookie-consent';
 import { cookieConsentCopy, type CookieConsentLanguage } from '@/lib/cookie-consent-copy';
+
+const Analytics = dynamic(
+  () => import('@vercel/analytics/next').then((module) => module.Analytics),
+  { ssr: false },
+);
 
 export default function CookieConsent() {
   const { i18n } = useTranslation();

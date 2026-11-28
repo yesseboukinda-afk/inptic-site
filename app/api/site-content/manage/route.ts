@@ -1,8 +1,11 @@
 import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag } from 'next/cache';
 import { z } from 'zod';
 import { authorizeSuperAdminRequest } from '@/lib/staff-storage';
 import { getPostgresPool } from '@/lib/postgres';
+
+const PUBLIC_SITE_CONTENT_CACHE_TAG = 'public-site-content';
 
 const opportunitiesSchema = z.array(z.string().trim().min(2).max(160)).min(1).max(20);
 const trackSchema = z.object({
@@ -46,6 +49,7 @@ async function siteAuditedPOST(request: NextRequest) {
          RETURNING id, name, presentation, opportunities`,
         [parsed.data.name, parsed.data.presentation, JSON.stringify(parsed.data.opportunities), auth.user.id],
       );
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] }, { status: 201 });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une filière portant ce nom existe déjà.' }, { status: 409 });
@@ -72,6 +76,7 @@ async function siteAuditedPOST(request: NextRequest) {
           auth.user.id,
         ],
       );
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] }, { status: 201 });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une certification portant ce nom existe déjà.' }, { status: 409 });
@@ -101,6 +106,7 @@ async function siteAuditedPOST(request: NextRequest) {
           auth.user.id,
         ],
       );
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] }, { status: 201 });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une formation portant ce nom existe déjà.' }, { status: 409 });
@@ -134,6 +140,7 @@ async function siteAuditedPATCH(request: NextRequest) {
         [parsed.data.name, parsed.data.presentation, JSON.stringify(parsed.data.opportunities), auth.user.id, id],
       );
       if (!rows[0]) return NextResponse.json({ error: 'Filière introuvable.' }, { status: 404 });
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une filière portant ce nom existe déjà.' }, { status: 409 });
@@ -164,6 +171,7 @@ async function siteAuditedPATCH(request: NextRequest) {
         ],
       );
       if (!rows[0]) return NextResponse.json({ error: 'Certification introuvable.' }, { status: 404 });
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une certification portant ce nom existe déjà.' }, { status: 409 });
@@ -196,6 +204,7 @@ async function siteAuditedPATCH(request: NextRequest) {
         ],
       );
       if (!rows[0]) return NextResponse.json({ error: 'Formation introuvable.' }, { status: 404 });
+      revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
       return NextResponse.json({ data: rows[0] });
     } catch (error) {
       if (isUniqueViolation(error)) return NextResponse.json({ error: 'Une formation portant ce nom existe déjà.' }, { status: 409 });
@@ -227,6 +236,7 @@ async function siteAuditedDELETE(request: NextRequest) {
         : 'site_trainings';
     const { rowCount } = await getPostgresPool().query(`DELETE FROM public.${table} WHERE id = $1`, [id]);
     if (!rowCount) return NextResponse.json({ error: 'Contenu introuvable.' }, { status: 404 });
+    revalidateTag(PUBLIC_SITE_CONTENT_CACHE_TAG);
     return NextResponse.json({ success: true });
   } catch (error) {
     if (isForeignKeyViolation(error) && resource === 'filiere') {

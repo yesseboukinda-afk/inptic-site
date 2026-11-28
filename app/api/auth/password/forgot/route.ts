@@ -14,15 +14,23 @@ async function siteAuditedPOST(request: NextRequest) {
   }
   const siteUrl = getAuthSiteUrl(request);
 
-  let body: { email?: unknown };
+  let body: { email?: unknown; redirectTo?: unknown };
   try {
     body = await request.json();
   } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 });
   }
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const redirectTo = body.redirectTo === undefined
+    ? '/candidat'
+    : body.redirectTo === '/alumni'
+      ? '/alumni'
+      : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: 'Adresse e-mail invalide.' }, { status: 400 });
+  }
+  if (!redirectTo) {
+    return NextResponse.json({ error: 'Destination de réinitialisation invalide.' }, { status: 400 });
   }
 
   const userResult = await getPostgresPool().query(
@@ -47,6 +55,7 @@ async function siteAuditedPOST(request: NextRequest) {
 
   const resetUrl = new URL('/reset-password', siteUrl);
   resetUrl.searchParams.set('token', token);
+  resetUrl.searchParams.set('redirectTo', redirectTo);
   try {
     await sendAuthEmail(
       email,

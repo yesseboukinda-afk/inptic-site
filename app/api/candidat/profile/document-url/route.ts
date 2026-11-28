@@ -4,7 +4,7 @@ import { readStoredPrivateFile } from '@/lib/localStorage';
 import { getProfileDocumentPrefix } from '@/lib/documentStorage';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
-import { canAccessStaffService } from '@/lib/roles';
+import { canAccessStaffService, isAlumniRole } from '@/lib/roles';
 
 const DOCUMENT_BUCKET = 'candidate-documents';
 const PRIVATE_NO_STORE_HEADERS = {
@@ -22,6 +22,14 @@ async function validateDocumentAccess(request: NextRequest, emailValue: unknown,
       error: NextResponse.json(
         { error: 'Session requise. Veuillez vous connecter.' },
         { status: 401, headers: PRIVATE_NO_STORE_HEADERS },
+      ),
+    };
+  }
+  if (isAlumniRole(user.role)) {
+    return {
+      error: NextResponse.json(
+        { error: 'Les comptes Alumni ne peuvent pas accéder aux documents candidats.' },
+        { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
       ),
     };
   }

@@ -772,21 +772,29 @@ async function siteAuditedPATCH(request: NextRequest) {
   } catch (error) {
     const databaseError =
       error && typeof error === 'object'
-        ? (error as { code?: string; constraint?: string; column?: string })
+        ? (error as { code?: string; constraint?: string; column?: string; message?: string })
         : {};
+    const missingColumn =
+      databaseError.column ??
+      /column "([^"]+)" of relation "rh_profiles" does not exist/i.exec(databaseError.message ?? '')?.[1];
     if (databaseError.code === '23505' && databaseError.constraint?.includes('matricule')) {
       return NextResponse.json(
         { error: 'Ce matricule est déjà attribué à un autre profil. Chaque profil doit avoir un matricule unique.' },
         { status: 409 },
       );
     }
-    if (databaseError.code === '42703' && ['direction', 'service'].includes(databaseError.column || '')) {
+    if (databaseError.code === '42703' && ['direction', 'service'].includes(missingColumn || '')) {
       return NextResponse.json(
         { error: 'La base RH doit être migrée avec scripts/14_migrate_rh_direction_service.sql.' },
         { status: 503 },
       );
     }
-    console.error('Erreur PostgreSQL lors de la mise à jour du profil RH:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+    console.error('Erreur PostgreSQL lors de la mise à jour du profil RH:', {
+      code: databaseError.code ?? 'UNKNOWN_ERROR',
+      column: missingColumn,
+      constraint: databaseError.constraint,
+      message: databaseError.message ?? 'UNKNOWN_ERROR',
+    });
     return NextResponse.json({ error: 'Impossible de mettre à jour le profil RH.' }, { status: 503 });
   }
 

@@ -18,10 +18,12 @@ export default function ResetPasswordPage() {
   const [isReady, setIsReady] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resetToken, setResetToken] = useState('');
+  const [redirectPath, setRedirectPath] = useState('/candidat');
 
   useEffect(() => {
     const url = new URL(window.location.href);
     const token = url.searchParams.get('token') || '';
+    setRedirectPath(url.searchParams.get('redirectTo') === '/alumni' ? '/alumni' : '/candidat');
     setResetToken(token);
     setIsReady(/^[a-f0-9]{64}$/i.test(token));
     if (token) window.history.replaceState({}, document.title, url.pathname);
@@ -60,7 +62,7 @@ export default function ResetPasswordPage() {
       if (!response.ok) throw new Error(result.error || 'La mise à jour du mot de passe a échoué.');
       setMessage(t('pages.passwordUpdated'));
       await authClient.auth.signOut();
-      setTimeout(() => router.replace('/candidat'), 800);
+      setTimeout(() => router.replace(redirectPath), 800);
     } catch (error) {
       setMessage(error instanceof Error
         ? `La mise à jour a échoué : ${translateAuthError(error.message, t)}`

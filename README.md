@@ -6,6 +6,21 @@
 3. Copier `.env.example` vers `.env.local` et renseigner les services.
 4. `npm run dev`
 
+## Cache temporaire des données publiques
+
+Les lectures publiques du catalogue des publications, des contenus du site, du
+catalogue des formations et de l'agenda d'accueil sont mises en cache côté
+serveur pendant 60 secondes afin d'éviter de répéter les mêmes requêtes
+PostgreSQL. Une modification réussie par l'administration invalide le cache
+concerné. Les vues d'administration et les données personnelles ne sont pas
+mises en cache.
+
+Les photos gérées par l'administration sont servies directement depuis le
+stockage, avec une validation ETag et un cache CDN de 30 secondes. Leur cache
+est invalidé au remplacement. Le service worker vérifie le réseau en priorité
+pour ces images tout en gardant une copie pour le mode hors ligne. Les images
+recadrées sont converties en WebP pour réduire leur poids.
+
 ## Assistante Sohane
 
 Le bouton Assistant et la page `/chatbot` ouvrent Sohane via `/api/chat`. Elle
@@ -75,7 +90,8 @@ Les inscriptions, connexions, sessions et réinitialisations de mot de passe
 utilisent PostgreSQL. Les sessions sont des jetons aléatoires hachés en base et
 transmis au navigateur uniquement dans un cookie `HttpOnly`, `Secure` en
 production et `SameSite=Lax`. Les mots de passe sont hachés avec scrypt. Les
-nouveaux comptes doivent confirmer leur adresse e-mail avant de se connecter.
+comptes créés depuis les formulaires publics sont activés à l’inscription ;
+la réinitialisation du mot de passe envoie un lien à l’adresse enregistrée.
 
 Avant d'activer le parcours :
 
@@ -102,9 +118,12 @@ Avant d'activer le parcours :
    active ses optimisations mémoire pour réduire le pic de consommation sur
    l'hébergement mutualisé.
 
-Les comptes de l'ancien hébergement ne sont pas repris. L'inscription publique
-ne peut créer que des comptes étudiants. Pour créer un compte administrateur,
-utiliser la commande sécurisée ci-dessous depuis le serveur.
+Les comptes de l'ancien hébergement ne sont pas repris. L'inscription depuis
+`/candidat` crée uniquement des comptes étudiants. Les Alumni créent et utilisent
+leur compte distinct depuis `/alumni`; le compte et sa fiche d'annuaire sont
+créés ensemble. Un compte étudiant existant n'est pas converti automatiquement.
+Pour créer un compte administrateur, utiliser la commande sécurisée ci-dessous
+depuis le serveur.
 
 Pour créer un compte administrateur sans inscription publique, lancer
 `npm run create-admin` depuis le répertoire du projet sur le serveur. La commande
@@ -186,8 +205,10 @@ réparé même si une table incomplète existe déjà. Le dernier script restaur
 droits de lecture et d'écriture limités aux journaux pour le rôle applicatif LWS
 vérifié. L'annuaire Alumni est lu depuis
 PostgreSQL sur tous les appareils ; publier ou modifier une fiche exige un compte
-INPTIC avec une adresse e-mail vérifiée. Les anciennes fiches restent visibles,
-mais ne sont pas automatiquement attribuées à un compte.
+INPTIC. Les nouvelles fiches et les comptes Alumni dédiés sont créés depuis
+`/alumni`. Les anciennes fiches restent visibles, mais ne sont pas automatiquement
+attribuées à un compte ; un compte étudiant qui possède déjà une fiche peut
+continuer à la modifier avec ses identifiants actuels.
 Le formulaire Alumni permet également de recadrer la photo de profil (zoom et
 positionnement) avant de publier ou modifier la fiche.
 

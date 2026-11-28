@@ -2,6 +2,7 @@ import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { createAuthSession, hashPassword, serializeAuthUser } from '@/lib/postgres-auth';
+import { isAlumniRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 
@@ -22,9 +23,12 @@ async function siteAuditedPOST(request: NextRequest) {
 
   const pool = getPostgresPool();
   const existing = await pool.query(
-    'SELECT id, email_verified_at FROM public.app_users WHERE email = $1',
+    'SELECT id, email_verified_at, role FROM public.app_users WHERE email = $1',
     [email],
   );
+  if (isAlumniRole(existing.rows[0]?.role)) {
+    return NextResponse.json({ error: 'Cette adresse est associée à un compte Alumni. Connectez-vous depuis la page Alumni.' }, { status: 409 });
+  }
   if (existing.rows[0]?.email_verified_at) {
     return NextResponse.json({ error: 'Un compte existe déjà avec cette adresse e-mail.' }, { status: 409 });
   }

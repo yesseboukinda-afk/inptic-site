@@ -4,7 +4,8 @@ import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from 'r
 import { useTranslation } from 'react-i18next';
 import { RotateCcw, Search } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
-import { isSuperAdminRole } from '@/lib/roles';
+import { isAlumniRole, isSuperAdminRole } from '@/lib/roles';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 
 type Alumni = {
   id: string;
@@ -30,6 +31,57 @@ type AuthUser = {
 type PhotoDimensions = { width: number; height: number };
 const CROP_VIEW_SIZE = 256;
 const CROP_FRAME_RATIO = 0.8;
+
+const ALUMNI_FILIERES = [
+  'Management des TIC',
+  'Réseaux et Systèmes Numériques',
+  'Réseaux et Systèmes',
+  'Télécommunications',
+  'Informatique',
+  'Développement Web',
+  'Génie informatique',
+  'Génie Logiciel & Systèmes d’Information',
+  'Audiovisuel',
+  'Multimédia et Internet',
+  'Monétique et Systèmes Transactionnels',
+  'Postes et logistique',
+  'Cybersécurité',
+  'E-learning',
+  'Licence Professionnelle Réseaux et Télécoms',
+  'Licence Professionnelle Réseaux & Télécoms',
+  'Licence Professionnelle Réseaux et Télécommunications',
+  'Licence Professionnelle Administration Sécurité des Réseaux',
+  'Licence Professionnelle Administration et Sécurité des Réseaux',
+  'Licence Professionnelle Administration de Systèmes et de Bases de Données',
+  'Licence Professionnelle Développement des Applications Reparties',
+  'Licence Professionnelle Développement d’Applications Réparties',
+  "Licence Professionnelle Systèmes d'Information et Bases de Données",
+  'Licence Professionnelle Communication et Marketing Digital',
+  'Licence Professionnelle Webmastering',
+  'Licence Professionnelle Techniques de Commercialisation',
+  'Licence Professionnelle Techniques de Commercialisation des TIC',
+  'Licence Professionnelle E-commerce & Marketing Digital',
+  'Licence Professionnelle Technologies de l’Information et de la Communication (TIC)',
+  'Licence Professionnelle Technologie Audiovisuelle',
+  'Licence Professionnelle Ingénierie et Maintenance des Equipements Audiovisuels',
+  'Licence Professionnelle Intégration des Contenus Multimédias',
+  'Licence Professionnelle en Son',
+  'Licence Professionnelle en Image',
+  'Licence Professionnelle en Montage',
+  'Licence Professionnelle Réalisation / Production / Script',
+  'Internet des Objets (IoT) et réseaux de capteurs',
+  'Cybersécurité et protection des infrastructures télécoms',
+  'Formation à l’usage des TIC',
+  'Infographie et montage vidéo',
+  'Marketing numérique',
+  'Intelligence Artificielle',
+  'Développement Web',
+  'Journaliste Reporter d’Images (JRI)',
+  'Internet des Objets (AET/IoT)',
+  'Big Data',
+  'Cloud Computing',
+  'Autre',
+] as const;
 
 type CropGesture = {
   pointers: Map<number, { x: number; y: number }>;
@@ -61,6 +113,19 @@ export default function Alumni() {
   const [submitting, setSubmitting] = useState(false);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [accessMode, setAccessMode] = useState<'login' | 'signup'>('login');
+  const [accountForm, setAccountForm] = useState({
+    nom: '',
+    prenom: '',
+    filiere: '',
+    promotion: String(new Date().getFullYear()),
+    email: '',
+    password: '',
+    passwordConfirmation: '',
+  });
+  const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
   const [loadingAlumni, setLoadingAlumni] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [submitError, setSubmitError] = useState('');
@@ -83,6 +148,98 @@ export default function Alumni() {
   const [directorySearchBy, setDirectorySearchBy] = useState('all');
   const [directorySortBy, setDirectorySortBy] = useState('');
   const [directorySortDirection, setDirectorySortDirection] = useState<'asc' | 'desc'>('asc');
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('oauth') === 'success') {
+      setAuthNotice('Connexion Google réussie. Complétez votre profil Alumni si nécessaire.');
+    } else if (query.get('authError') === 'account-not-alumni') {
+      setAuthError('Cette adresse Google est déjà associée à un compte non-Alumni. Utilisez une adresse distincte pour votre compte Alumni.');
+    } else if (query.has('authError')) {
+      setAuthError('La connexion Google a échoué. Vérifiez votre configuration et réessayez.');
+    }
+  }, []);
+
+  const signInWithAlumniGoogle = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    setAuthSubmitting(true);
+    try {
+      const { error } = await authClient.auth.signInWithOAuth({
+        provider: 'google',
+        options: { audience: 'alumni' },
+      });
+      if (error) {
+        setAuthError(error.message);
+        setAuthSubmitting(false);
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'La connexion Google a échoué.');
+      setAuthSubmitting(false);
+    }
+  };
+
+  const submitAlumniAccess = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setAuthError('');
+    setAuthNotice('');
+    setAuthSubmitting(true);
+
+    try {
+      if (accessMode === 'login') {
+        const { data, error } = await authClient.auth.signInWithAlumniPassword({
+          email: accountForm.email,
+          password: accountForm.password,
+        });
+        if (error) throw error;
+        if (!data.user) throw new Error('Compte Alumni absent de la réponse de connexion.');
+        setAuthNotice('Connexion réussie.');
+      } else {
+        if (accountForm.password !== accountForm.passwordConfirmation) {
+          throw new Error('Les mots de passe ne correspondent pas.');
+        }
+        const { data, error } = await authClient.auth.signUpAlumni({
+          email: accountForm.email,
+          password: accountForm.password,
+          nom: accountForm.nom,
+          prenom: accountForm.prenom,
+          filiere: accountForm.filiere,
+          promotion: Number(accountForm.promotion),
+        });
+        if (error) throw error;
+        if (!data.user || !data.session) {
+          throw new Error('Le compte Alumni a été créé, mais la session n’a pas pu être ouverte. Connectez-vous pour continuer.');
+        }
+        setSubmitted(true);
+        setAuthNotice(data.message || 'Compte Alumni créé et profil publié dans l’annuaire.');
+      }
+    } catch (error) {
+      setAuthError(error instanceof Error ? error.message : 'Impossible de traiter la demande Alumni.');
+    } finally {
+      setAuthSubmitting(false);
+    }
+  };
+
+  const requestAlumniPasswordReset = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    const email = accountForm.email.trim();
+    if (!email) {
+      setAuthError('Saisissez votre adresse e-mail pour recevoir un lien de récupération.');
+      return;
+    }
+    const { error } = await authClient.auth.resetPasswordForEmail(email, { redirectTo: '/alumni' });
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+    setAuthNotice('Si un compte vérifié existe avec cette adresse, un lien de récupération sera envoyé.');
+  };
+
+  const signOutOfOtherAccount = async () => {
+    const { error } = await authClient.auth.signOut();
+    if (error) setAuthError(error.message);
+  };
 
   const visibleAlumni = useMemo(() => {
     const query = directoryQuery.trim().toLocaleLowerCase();
@@ -498,7 +655,11 @@ export default function Alumni() {
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
-
+      <datalist id="alumni-filieres">
+        {ALUMNI_FILIERES.map((filiere) => (
+          <option key={filiere} value={filiere} />
+        ))}
+      </datalist>
       {/* ========================================================= */}
       {/* HERO */}
       {/* ========================================================= */}
@@ -740,22 +901,202 @@ export default function Alumni() {
                 Vérification de votre session…
               </p>
             ) : !authUser ? (
-              <div className="text-center">
-                <p className="leading-7 text-slate-700">
-                  Pour publier un profil partagé et pouvoir le modifier ensuite, connectez-vous
-                  avec un compte INPTIC dont l’adresse e-mail a été vérifiée.
+              <div className="mx-auto max-w-xl">
+                <p className="text-center leading-7 text-slate-700">
+                  Créez un compte Alumni distinct de votre compte étudiant, ou connectez-vous
+                  à votre espace Alumni.
                 </p>
-                <a
-                  href="/candidat"
-                  className="mt-5 inline-flex rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
-                >
-                  Créer un compte ou se connecter
-                </a>
+                <p className="mt-3 text-center text-sm leading-6 text-slate-600">
+                  Une même adresse e-mail ne peut pas servir aux deux comptes. Si votre adresse est déjà utilisée
+                  pour un compte étudiant, utilisez une autre adresse pour créer votre compte Alumni.
+                </p>
+                <div className="mt-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1" role="group" aria-label="Mode d’accès Alumni">
+                  {(['login', 'signup'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      aria-pressed={accessMode === mode}
+                      onClick={() => {
+                        setAccessMode(mode);
+                        setAuthError('');
+                        setAuthNotice('');
+                      }}
+                      className={`rounded-md px-4 py-3 text-sm font-semibold transition ${
+                        accessMode === mode ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {mode === 'login' ? 'Se connecter' : 'Créer un compte Alumni'}
+                    </button>
+                  ))}
+                </div>
+
+                {authError && (
+                  <p className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700" role="alert">
+                    {authError}
+                  </p>
+                )}
+                {authNotice && (
+                  <p className="mt-5 rounded-lg border border-green-200 bg-green-50 p-4 text-sm font-medium text-green-700" role="status">
+                    {authNotice}
+                  </p>
+                )}
+
+                <form onSubmit={submitAlumniAccess} className="mt-6 space-y-5">
+                  {accessMode === 'signup' && (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-prenom">
+                          Prénom *
+                          <input
+                            id="alumni-auth-prenom"
+                            type="text"
+                            required
+                            maxLength={100}
+                            autoComplete="given-name"
+                            value={accountForm.prenom}
+                            onChange={(event) => setAccountForm((previous) => ({ ...previous, prenom: event.target.value }))}
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          />
+                        </label>
+                        <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-nom">
+                          Nom *
+                          <input
+                            id="alumni-auth-nom"
+                            type="text"
+                            required
+                            maxLength={100}
+                            autoComplete="family-name"
+                            value={accountForm.nom}
+                            onChange={(event) => setAccountForm((previous) => ({ ...previous, nom: event.target.value }))}
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          />
+                        </label>
+                      </div>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-filiere">
+                          Filière
+                          <input
+                            id="alumni-auth-filiere"
+                            type="text"
+                            list="alumni-filieres"
+                            maxLength={120}
+                            placeholder="Choisissez ou saisissez votre filière"
+                            value={accountForm.filiere}
+                            onChange={(event) => setAccountForm((previous) => ({ ...previous, filiere: event.target.value }))}
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          />
+                        </label>
+                        <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-promotion">
+                          Année de promotion *
+                          <input
+                            id="alumni-auth-promotion"
+                            type="number"
+                            required
+                            min={1900}
+                            max={new Date().getFullYear() + 10}
+                            value={accountForm.promotion}
+                            onChange={(event) => setAccountForm((previous) => ({ ...previous, promotion: event.target.value }))}
+                            className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                          />
+                        </label>
+                      </div>
+                    </>
+                  )}
+
+                  <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-email">
+                    Adresse e-mail *
+                    <input
+                      id="alumni-auth-email"
+                      type="email"
+                      required
+                      maxLength={254}
+                      autoComplete="email"
+                      value={accountForm.email}
+                      onChange={(event) => setAccountForm((previous) => ({ ...previous, email: event.target.value }))}
+                      className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-password">
+                    Mot de passe *
+                    <input
+                      id="alumni-auth-password"
+                      type="password"
+                      required
+                      minLength={accessMode === 'signup' ? 8 : undefined}
+                      maxLength={256}
+                      autoComplete={accessMode === 'signup' ? 'new-password' : 'current-password'}
+                      value={accountForm.password}
+                      onChange={(event) => setAccountForm((previous) => ({ ...previous, password: event.target.value }))}
+                      className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    />
+                  </label>
+                  {accessMode === 'signup' && (
+                    <label className="block text-sm font-semibold text-slate-700" htmlFor="alumni-auth-password-confirmation">
+                      Confirmer le mot de passe *
+                      <input
+                        id="alumni-auth-password-confirmation"
+                        type="password"
+                        required
+                        minLength={8}
+                        maxLength={256}
+                        autoComplete="new-password"
+                        value={accountForm.passwordConfirmation}
+                        onChange={(event) => setAccountForm((previous) => ({ ...previous, passwordConfirmation: event.target.value }))}
+                        className="mt-2 w-full rounded-lg border border-slate-300 px-4 py-3 font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                      />
+                    </label>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={authSubmitting}
+                    className="w-full rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {authSubmitting
+                      ? 'Veuillez patienter…'
+                      : accessMode === 'login' ? 'Se connecter à Alumni' : 'Créer mon compte Alumni'}
+                  </button>
+                  {accessMode === 'login' && (
+                    <button
+                      type="button"
+                      onClick={requestAlumniPasswordReset}
+                      className="w-full text-sm font-semibold text-blue-700 underline-offset-4 hover:underline"
+                    >
+                      Mot de passe oublié ?
+                    </button>
+                  )}
+                </form>
+                <GoogleAuthButton
+                  onClick={() => void signInWithAlumniGoogle()}
+                  separatorLabel={t('candidate.or')}
+                  ariaLabel={t('candidate.socialLogin', { provider: 'Google' })}
+                  disabled={authSubmitting}
+                />
               </div>
             ) : loadingAlumni ? (
               <p className="text-center text-slate-600" role="status">
                 Chargement de votre profil…
               </p>
+            ) : !isSuperAdmin && !isAlumniRole(authUser.role) && !alumni.some((person) => person.isOwner) ? (
+              <div className="mx-auto max-w-xl text-center">
+                <p className="leading-7 text-slate-700">
+                  Cette session n’est pas un compte Alumni. Les nouveaux profils nécessitent un compte dédié ;
+                  les comptes étudiants existants restent séparés. Utilisez une adresse distincte si elle est déjà
+                  liée à un compte étudiant.
+                </p>
+                {authError && (
+                  <p className="mt-5 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700" role="alert">
+                    {authError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={signOutOfOtherAccount}
+                  className="mt-5 inline-flex rounded-lg bg-blue-600 px-6 py-3 font-semibold text-white transition hover:bg-blue-700"
+                >
+                  Se déconnecter et utiliser un compte Alumni
+                </button>
+              </div>
             ) : !isSuperAdmin && alumni.some((person) => person.isOwner) && !isEditing ? (
               <div className="text-center">
                 <p className="leading-7 text-slate-700">
@@ -879,44 +1220,21 @@ export default function Alumni() {
                     Filière *
                   </label>
 
-                  <select
+                  <input
                     id="filiere"
                     name="filiere"
+                    type="text"
+                    list="alumni-filieres"
                     value={form.filiere}
                     onChange={handleChange}
                     required
+                    maxLength={120}
+                    placeholder="Choisissez ou saisissez votre filière"
                     className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                  >
-
-                    <option value="">
-                      Sélectionnez votre filière
-                    </option>
-
-                    <option value="Télécommunications">
-                      Télécommunications
-                    </option>
-
-                    <option value="Réseaux et Systèmes">
-                      Réseaux et Systèmes
-                    </option>
-
-                    <option value="Informatique">
-                      Informatique
-                    </option>
-
-                    <option value="Développement Web">
-                      Développement Web
-                    </option>
-
-                    <option value="Cybersécurité">
-                      Cybersécurité
-                    </option>
-
-                    <option value="Autre">
-                      Autre
-                    </option>
-
-                  </select>
+                  />
+                  <p className="mt-2 text-xs text-slate-500">
+                    Les anciennes appellations sont proposées ; vous pouvez aussi saisir une autre appellation.
+                  </p>
 
                 </div>
 
@@ -1397,13 +1715,22 @@ export default function Alumni() {
                         )}
 
                         {person.isOwner && (
-                          <button
-                            type="button"
-                            onClick={() => editProfile(person)}
-                            className="alumni-directory-control mt-4 w-full bg-slate-900 px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-                          >
-                            Modifier mon profil
-                          </button>
+                          <div className="mt-4 flex gap-2 border-t border-slate-200 pt-3">
+                            <button
+                              type="button"
+                              onClick={() => editProfile(person)}
+                              className="alumni-directory-control flex-1 border border-slate-300 px-2 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                            >
+                              Modifier
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void deleteProfile(person)}
+                              className="alumni-directory-control flex-1 border border-red-200 px-2 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+                            >
+                              Supprimer
+                            </button>
+                          </div>
                         )}
 
                         {isSuperAdmin && (

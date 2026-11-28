@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import {
   Search, Globe, UserRound, ChevronDown, Menu, X, LogIn, LogOut, LayoutDashboard, Settings,
   Home, Newspaper, Trophy, BookOpen, Users, Library, Landmark, GraduationCap, Microscope,
@@ -20,7 +21,10 @@ import {
   serviceAssignmentForRole,
   type StaffServiceAssignment,
 } from '@/lib/roles';
-import AccountSettingsModal from '@/components/AccountSettingsModal';
+
+const AccountSettingsModal = dynamic(() => import('@/components/AccountSettingsModal'), {
+  ssr: false,
+});
 
 interface MenuItem {
   id: string;

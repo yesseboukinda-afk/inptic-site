@@ -1,5 +1,6 @@
 import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag, unstable_cache } from 'next/cache';
 import { authorizeStaffRequest } from '@/lib/staff-storage';
 import { getPostgresPool } from '@/lib/postgres';
 import { deleteStoredFile, getPublicStorageUrl } from '@/lib/localStorage';
@@ -25,6 +26,19 @@ function normalizeRow(row: Record<string, unknown>) {
   };
 }
 
+const getCachedPublishedCatalog = unstable_cache(
+  async () => {
+    const { rows } = await getPostgresPool().query(
+      `SELECT * FROM public.training_catalog
+       WHERE status = 'published'
+       ORDER BY created_at DESC`,
+    );
+    return rows.map((row) => normalizeRow(row as Record<string, unknown>));
+  },
+  ['published-training-catalog-v1'],
+  { revalidate: 60, tags: ['training-catalog'] },
+);
+
 export async function GET(request: NextRequest) {
   if (!process.env.DATABASE_URL) return NextResponse.json({ error: 'Base PostgreSQL indisponible.' }, { status: 503 });
   const manage = request.nextUrl.searchParams.get('manage') === '1';
@@ -34,12 +48,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { rows } = await getPostgresPool().query(
-      `SELECT * FROM public.training_catalog
-       ${manage ? '' : "WHERE status = 'published'"}
-       ORDER BY created_at DESC`,
-    );
-    return NextResponse.json({ data: rows.map((row) => normalizeRow(row as Record<string, unknown>)) });
+    const data = manage
+      ? (await getPostgresPool().query('SELECT * FROM public.training_catalog ORDER BY created_at DESC'))
+        .rows.map((row) => normalizeRow(row as Record<string, unknown>))
+      : await getCachedPublishedCatalog();
+    return NextResponse.json({ data });
   } catch (error) {
     console.error('Erreur PostgreSQL dans le catalogue des formations:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json({ error: 'Catalogue indisponible. Vérifiez la migration SQL.' }, { status: 503 });
@@ -74,6 +87,7 @@ async function siteAuditedPOST(request: NextRequest) {
       [title, kind, url, path],
     );
     await client.query('COMMIT');
+    revalidateTag('training-catalog');
     return NextResponse.json({ data: normalizeRow(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch (error) {
     await client.query('ROLLBACK');
@@ -105,6 +119,7 @@ async function siteAuditedPATCH(request: NextRequest) {
        WHERE kind = $1 AND status = 'published' AND id::text <> $2`,
       [resource.kind, body.id],
     );
+    revalidateTag('training-catalog');
   }
 
   try {
@@ -114,6 +129,7 @@ async function siteAuditedPATCH(request: NextRequest) {
       [body.status, body.id],
     );
     if (!rowCount) return NextResponse.json({ error: 'Ressource introuvable.' }, { status: 404 });
+    revalidateTag('training-catalog');
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Erreur PostgreSQL lors de la mise à jour du catalogue:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
@@ -135,6 +151,7 @@ async function siteAuditedDELETE(request: NextRequest) {
       [id],
     );
     if (!rows[0]) return NextResponse.json({ error: 'Ressource introuvable.' }, { status: 404 });
+    revalidateTag('training-catalog');
     if (rows[0].storage_path) {
       await deleteStoredFile('formations-catalogue', rows[0].storage_path);
     }

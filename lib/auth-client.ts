@@ -74,6 +74,17 @@ export const authClient = {
       }
     },
 
+    async signInWithAlumniPassword(credentials: { email: string; password: string }): Promise<AuthResult<{ user: AuthUser | null; session: Session | null }>> {
+      try {
+        const result = await request<{ user: AuthUser; session: Session }>('/api/alumni/auth/login', 'POST', credentials);
+        result.session.user = result.user;
+        notify('SIGNED_IN', result.session);
+        return { data: result, error: null };
+      } catch (error) {
+        return { data: { user: null, session: null }, error: error instanceof Error ? error : new Error('Connexion Alumni impossible.') };
+      }
+    },
+
     async signUp(input: { email: string; password: string; options?: { data?: Record<string, unknown> } }): Promise<AuthResult<{ user: AuthUser | null; session: Session | null }>> {
       try {
         const result = await request<{ user: AuthUser; session: Session | null }>('/api/auth/signup', 'POST', {
@@ -88,17 +99,40 @@ export const authClient = {
       }
     },
 
-    async resetPasswordForEmail(email: string, _options?: { redirectTo?: string }): Promise<{ error: Error | null }> {
+    async signUpAlumni(input: {
+      email: string;
+      password: string;
+      nom: string;
+      prenom: string;
+      filiere: string;
+      promotion: number;
+    }): Promise<AuthResult<{ user: AuthUser | null; session: Session | null; message?: string }>> {
       try {
-        await request('/api/auth/password/forgot', 'POST', { email });
+        const result = await request<{ user: AuthUser; session: Session; message?: string }>('/api/alumni/auth/signup', 'POST', input);
+        result.session.user = result.user;
+        notify('SIGNED_IN', result.session);
+        return { data: result, error: null };
+      } catch (error) {
+        return { data: { user: null, session: null }, error: error instanceof Error ? error : new Error('Inscription Alumni impossible.') };
+      }
+    },
+
+    async resetPasswordForEmail(email: string, options?: { redirectTo?: string }): Promise<{ error: Error | null }> {
+      try {
+        await request('/api/auth/password/forgot', 'POST', { email, redirectTo: options?.redirectTo });
         return { error: null };
       } catch (error) {
         return { error: error instanceof Error ? error : new Error('Envoi du lien impossible.') };
       }
     },
 
-    async signInWithOAuth(input: { provider: 'google'; options?: { redirectTo?: string } }): Promise<{ error: Error | null }> {
-      window.location.assign(`/api/auth/oauth?provider=${encodeURIComponent(input.provider)}`);
+    async signInWithOAuth(input: {
+      provider: 'google';
+      options?: { redirectTo?: string; audience?: 'candidate' | 'alumni' };
+    }): Promise<{ error: Error | null }> {
+      const query = new URLSearchParams({ provider: input.provider });
+      if (input.options?.audience) query.set('audience', input.options.audience);
+      window.location.assign(`/api/auth/oauth?${query}`);
       return { error: null };
     },
 

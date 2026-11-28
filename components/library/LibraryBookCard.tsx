@@ -20,11 +20,13 @@ export type LibraryBookCardData = {
 type Props = {
   book: LibraryBookCardData;
   layout?: 'default' | 'catalog';
+  onDownloadComplete?: (bookId: string) => void;
 };
 
 export default function LibraryBookCard({
   book,
   layout = 'default',
+  onDownloadComplete,
 }: Props) {
   const [coverAvailable, setCoverAvailable] = useState(true);
   const progress = book.progressPages > 0
@@ -54,6 +56,7 @@ export default function LibraryBookCard({
               filename={`${book.title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120) || 'livre'}.pdf`}
               title={book.title}
               aria-label={`Télécharger ${book.title}`}
+              onDownloadComplete={() => onDownloadComplete?.(book.id)}
               className="library-book-catalog-action-button rounded-sm p-1 text-slate-500 hover:text-cyan-800"
             >
               <Download size={14} aria-hidden="true" />
@@ -63,6 +66,10 @@ export default function LibraryBookCard({
         <Link href={`/bibliotheque/lecture?id=${encodeURIComponent(book.id)}`} className="group block px-1">
           <h3 className="mt-2 truncate text-xs font-bold text-slate-800 group-hover:text-cyan-800 sm:text-sm" title={book.title}>{book.title}</h3>
           <p className="mt-0.5 truncate text-[11px] text-slate-500 sm:text-xs" title={book.author || 'Auteur inconnu'}>{book.author || 'Auteur inconnu'}</p>
+          <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-500 sm:text-xs" aria-label={`${book.downloadCount} téléchargements`}>
+            <Download size={12} aria-hidden="true" />
+            {book.downloadCount.toLocaleString('fr-FR')} téléchargement{book.downloadCount === 1 ? '' : 's'}
+          </p>
         </Link>
       </article>
     );
@@ -105,13 +112,14 @@ export default function LibraryBookCard({
       </Link>
       <div className="library-book-standard-actions flex items-center justify-between border-t border-slate-100 px-4 py-3">
         <div className="flex items-center gap-3 text-xs text-slate-500">
-          <span className="inline-flex items-center gap-1"><Download size={13} aria-hidden="true" />{book.downloadCount}</span>
+          <span className="inline-flex items-center gap-1" aria-label={`${book.downloadCount} téléchargements`}><Download size={13} aria-hidden="true" />{book.downloadCount.toLocaleString('fr-FR')}</span>
         </div>
         <div>
           <LibraryDownloadButton
             href={`/api/library/file?id=${encodeURIComponent(book.id)}&download=1`}
             filename={`${book.title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120) || 'livre'}.pdf`}
             title={book.title}
+            onDownloadComplete={() => onDownloadComplete?.(book.id)}
             className="inline-flex items-center gap-1.5 bg-cyan-800 px-3 py-2 text-xs font-bold text-white hover:bg-cyan-900"
           >
             <Download size={14} aria-hidden="true" /> Télécharger

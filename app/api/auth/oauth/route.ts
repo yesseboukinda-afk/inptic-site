@@ -10,6 +10,11 @@ async function siteAuditedGET(request: NextRequest) {
   if (provider !== 'google') {
     return NextResponse.json({ error: 'Fournisseur OAuth non pris en charge.' }, { status: 400 });
   }
+  const requestedAudience = request.nextUrl.searchParams.get('audience');
+  if (requestedAudience && requestedAudience !== 'candidate' && requestedAudience !== 'alumni') {
+    return NextResponse.json({ error: 'Type de compte OAuth non pris en charge.' }, { status: 400 });
+  }
+  const audience = requestedAudience || 'candidate';
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
@@ -26,7 +31,7 @@ async function siteAuditedGET(request: NextRequest) {
   authorizationUrl.searchParams.set('scope', 'openid email profile');
 
   const response = NextResponse.redirect(authorizationUrl);
-  response.cookies.set('inptic_oauth_state', `${provider}:${state}`, {
+  response.cookies.set('inptic_oauth_state', `${provider}:${state}:${audience}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

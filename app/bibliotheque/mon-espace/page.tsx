@@ -11,8 +11,8 @@ export default function PersonalLibraryPage() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
-  const loadBooks = useCallback(async () => {
-    setBusy(true);
+  const loadBooks = useCallback(async (showLoading = true) => {
+    if (showLoading) setBusy(true);
     setError('');
     try {
       const booksResponse = await fetch('/api/library/my-books', { cache: 'no-store' });
@@ -22,7 +22,7 @@ export default function PersonalLibraryPage() {
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : 'Impossible de charger votre bibliothèque.');
     } finally {
-      setBusy(false);
+      if (showLoading) setBusy(false);
     }
   }, []);
 
@@ -61,7 +61,7 @@ export default function PersonalLibraryPage() {
             <div className="mt-5 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {books.map((book) => (
                 <div key={book.id} className="relative">
-                  <LibraryBookCard book={book} />
+                  <LibraryBookCard book={book} onDownloadComplete={() => void loadBooks(false)} />
                   <button type="button" onClick={() => void removeBook(book)} aria-label={`Retirer ${book.title} de ma collection`} className="absolute right-2 top-2 bg-white p-2 text-slate-600 shadow hover:text-red-700">
                     <Trash2 size={16} aria-hidden="true" />
                   </button>

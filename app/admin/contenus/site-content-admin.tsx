@@ -347,8 +347,8 @@ export default function SiteContentAdmin() {
       const croppedBlob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (blob) => blob ? resolve(blob) : reject(new Error('La photo recadrée ne peut pas être générée.')),
-          imageFile.type,
-          imageFile.type === 'image/jpeg' ? 0.92 : undefined,
+          'image/webp',
+          0.82,
         );
       });
       if (croppedBlob.size > 10 * 1024 * 1024) {

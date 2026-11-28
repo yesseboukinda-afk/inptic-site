@@ -5,7 +5,7 @@ import { deleteStoredFile, saveStoredFile } from '@/lib/localStorage';
 import { getProfileDocumentPrefix } from '@/lib/documentStorage';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
-import { canAccessStaffService } from '@/lib/roles';
+import { canAccessStaffService, isAlumniRole } from '@/lib/roles';
 
 const DOCUMENT_BUCKET = 'candidate-documents';
 const MAX_DOCUMENT_SIZE = 10 * 1024 * 1024;
@@ -88,6 +88,12 @@ export async function GET(request: NextRequest) {
       { status: 401, headers: PRIVATE_NO_STORE_HEADERS },
     );
   }
+  if (isAlumniRole(user.role)) {
+    return NextResponse.json(
+      { error: 'Les comptes Alumni ne peuvent pas accéder aux dossiers candidats.' },
+      { status: 403, headers: PRIVATE_NO_STORE_HEADERS },
+    );
+  }
 
   try {
     const pool = getPostgresPool();
@@ -116,6 +122,9 @@ async function siteAuditedPOST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) {
     return NextResponse.json({ error: 'Session requise. Veuillez vous connecter.' }, { status: 401 });
+  }
+  if (isAlumniRole(user.role)) {
+    return NextResponse.json({ error: 'Les comptes Alumni ne peuvent pas accéder aux dossiers candidats.' }, { status: 403 });
   }
 
   const canManageProfiles = canManageCandidateProfiles(user.role, user.user_metadata.service ?? user.user_metadata.department);

@@ -970,77 +970,34 @@ export default function Hero() {
             const isSelected =
               selectedAction === actionKey;
 
-            /**
-             * Contenu commun des boutons mobiles.
-             */
-            const content = (
-              <div
-                className={`
-                  flex
-                  min-h-[72px]
-                  w-full
-                  min-w-0
-                  flex-col
-                  items-center
-                  justify-center
-                  gap-2
-                  rounded-xl
-                  border
-                  border-white/15
-                  bg-gradient-to-b
-                  from-slate-800/95
-                  to-slate-950/95
-                  px-1
-                  py-2.5
-                  text-center
-                  shadow-lg
-                  shadow-slate-950/20
-                  transition-[border-color,background-color,box-shadow,transform]
-                  duration-200
-                  hover:-translate-y-0.5
-                  hover:border-blue-300/40
-                  hover:shadow-xl
-                  active:translate-y-0
-                  active:scale-[0.98]
-                  ${
-                    isSelected
-                      ? 'border-amber-300/50 from-slate-800 to-slate-900 text-amber-200 shadow-[0_8px_24px_rgba(245,158,11,0.10)]'
-                      : 'text-white'
-                  }
-                `}
-              >
-
-                <div className="flex h-7 w-7 shrink-0 items-center justify-center">
-                  {actionKey === 'andcg' ? (
-                    <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-md bg-white p-0.5 shadow-sm">
-                      <img
-                        src="/backlinks/ANDCG.svg"
-                        alt=""
-                        width={32}
-                        height={32}
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                        aria-hidden="true"
-                      />
-                    </div>
-                  ) : (
-                    <Icon
-                      size={18}
-                      aria-hidden="true"
-                      className={
-                        isSelected
-                          ? 'text-[#F4D06F]'
-                          : 'text-white'
-                      }
-                    />
-                  )}
-                </div>
-
-                <span className="max-w-full text-[9px] font-semibold leading-tight sm:text-[11px]">
-                  {localizedLabel}
-                </span>
-
-              </div>
+            const actionIcon = actionKey === 'andcg' ? (
+              <span className="hero-quick-action-logo !rounded-full flex h-10 w-10 items-center justify-center overflow-hidden bg-white p-2 shadow-sm sm:h-12 sm:w-12">
+                <img
+                  src="/backlinks/ANDCG.svg"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-full w-full object-contain"
+                  loading="lazy"
+                  aria-hidden="true"
+                />
+              </span>
+            ) : (
+              <Icon
+                size={20}
+                aria-hidden="true"
+                className={isSelected ? 'text-[#F4D06F]' : 'text-white'}
+              />
+            );
+            const actionButtonClassName = `hero-quick-action-button !rounded-full group flex h-12 w-12 shrink-0 items-center justify-center border bg-gradient-to-b shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 sm:h-14 sm:w-14 ${
+              isSelected
+                ? 'border-amber-300/60 from-slate-800 to-slate-950 text-amber-200 shadow-amber-300/20'
+                : 'border-white/20 from-slate-800/95 to-slate-950/95 text-white hover:border-blue-300/50'
+            }`;
+            const actionLabel = (
+              <span className="max-w-[72px] text-center text-[9px] font-semibold leading-tight text-white sm:text-[11px]">
+                {localizedLabel}
+              </span>
             );
 
             /**
@@ -1048,16 +1005,18 @@ export default function Hero() {
              */
             if (actionKey === 'andcg') {
               return (
-                <a
-                  key={actionKey}
-                  href="https://andg.ga"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={localizedAriaLabel}
-                  className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-                >
-                  {content}
-                </a>
+                <div key={actionKey} className="flex min-w-0 flex-col items-center gap-1.5">
+                  <a
+                    href="https://andcg.onrender.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={localizedAriaLabel}
+                    className={actionButtonClassName}
+                  >
+                    {actionIcon}
+                  </a>
+                  {actionLabel}
+                </div>
               );
             }
 
@@ -1070,20 +1029,22 @@ export default function Hero() {
               actionKey === 'alumni'
             ) {
               return (
-                <Link
-                  key={actionKey}
-                  href={
-                    actionKey === 'visit3d'
-                      ? '/visite-3d'
-                      : actionKey === 'alumni'
-                        ? '/alumni'
-                        : '/concours'
-                  }
-                  aria-label={localizedAriaLabel}
-                  className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-                >
-                  {content}
-                </Link>
+                <div key={actionKey} className="flex min-w-0 flex-col items-center gap-1.5">
+                  <Link
+                    href={
+                      actionKey === 'visit3d'
+                        ? '/visite-3d'
+                        : actionKey === 'alumni'
+                          ? '/alumni'
+                          : '/concours'
+                    }
+                    aria-label={localizedAriaLabel}
+                    className={actionButtonClassName}
+                  >
+                    {actionIcon}
+                  </Link>
+                  {actionLabel}
+                </div>
               );
             }
 
@@ -1091,21 +1052,20 @@ export default function Hero() {
              * Bot.
              */
             return (
-              <button
-                key={actionKey}
-                type="button"
-                onClick={() => {
-                  setSelectedAction(actionKey);
-
-                  window.dispatchEvent(
-                    new Event('open-inptic-chat'),
-                  );
-                }}
-                aria-label={localizedAriaLabel}
-                className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950"
-              >
-                {content}
-              </button>
+              <div key={actionKey} className="flex min-w-0 flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAction(actionKey);
+                    window.dispatchEvent(new Event('open-inptic-chat'));
+                  }}
+                  aria-label={localizedAriaLabel}
+                  className={actionButtonClassName}
+                >
+                  {actionIcon}
+                </button>
+                {actionLabel}
+              </div>
             );
           },
         )}
@@ -1116,7 +1076,7 @@ export default function Hero() {
           QUICK ACTIONS - DESKTOP
           ===================================================== */}
 
-      <div className="absolute bottom-20 right-5 z-30 hidden w-[100px] flex-col gap-1.5 rounded-2xl border border-white/15 bg-slate-950/90 p-2 text-center text-xs shadow-2xl shadow-slate-950/40 backdrop-blur-md animate-in fade-in slide-in-from-right-8 duration-700 xl:flex">
+      <div className="absolute bottom-20 right-5 z-30 hidden w-[88px] flex-col gap-1 text-center text-xs animate-in fade-in slide-in-from-right-8 duration-700 xl:flex">
 
         {quickActions.map(
           ({
@@ -1133,37 +1093,37 @@ export default function Hero() {
             const isSelected =
               selectedAction === actionKey;
 
-            /**
-             * Taille uniforme de toutes les actions.
-             */
-            const commonClassName = `
-              flex
-              min-h-[72px]
-              w-full
-              min-w-0
-              flex-col
-              items-center
-              justify-center
-              gap-2
-              rounded-xl
-              border
-              border-transparent
-              px-1
-              py-2
-              transition-[border-color,background-color,box-shadow,transform]
-              duration-200
-              hover:-translate-y-0.5
-              hover:border-blue-300/25
-              hover:bg-white/[0.06]
-              focus-visible:outline-none
-              focus-visible:ring-2
-              focus-visible:ring-blue-300
-              ${
-                isSelected
-                  ? 'border-amber-300/30 bg-amber-300/[0.08] text-amber-200 shadow-[0_8px_24px_rgba(245,158,11,0.08)]'
-                  : 'text-white'
-              }
-            `;
+            const actionIcon = actionKey === 'andcg' ? (
+              <span className="hero-quick-action-logo !rounded-full flex h-10 w-10 items-center justify-center bg-white p-2 sm:h-12 sm:w-12">
+                <img
+                  src="/backlinks/ANDCG.svg"
+                  alt=""
+                  width={40}
+                  height={40}
+                  className="h-full w-full object-contain"
+                  loading="lazy"
+                  aria-hidden="true"
+                />
+              </span>
+            ) : (
+              <Icon
+                size={20}
+                aria-hidden="true"
+                className={isSelected ? 'text-amber-200' : 'text-white'}
+              />
+            );
+            const actionButtonClassName = `hero-quick-action-button !rounded-full flex h-12 w-12 shrink-0 items-center justify-center border bg-gradient-to-b shadow-lg transition duration-200 hover:-translate-y-0.5 hover:border-blue-300/50 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 ${
+              isSelected
+                ? 'border-amber-300/60 from-slate-800 to-slate-950 shadow-amber-300/20'
+                : 'border-white/20 from-slate-800/95 to-slate-950/95'
+            }`;
+            const actionLabel = (
+              <span className={`max-w-[84px] text-center text-[10px] font-semibold leading-tight ${
+                isSelected ? 'text-amber-200' : 'text-white'
+              }`}>
+                {localizedLabel}
+              </span>
+            );
 
             /**
              * =================================================
@@ -1173,38 +1133,18 @@ export default function Hero() {
 
             if (actionKey === 'andcg') {
               return (
-                <a
-                  key={actionKey}
-                  href="https://andg.ga"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={commonClassName}
-                  aria-label={localizedAriaLabel}
-                >
-
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white p-0.5 shadow-sm">
-                    <img
-                      src="/backlinks/ANDCG.svg"
-                      alt=""
-                      width={32}
-                      height={32}
-                      className="h-full w-full object-cover"
-                      loading="lazy"
-                      aria-hidden="true"
-                    />
-                  </span>
-
-                  <span
-                    className={`text-[10px] font-semibold leading-tight ${
-                      isSelected
-                        ? 'text-[#F4D06F]'
-                        : 'text-white'
-                    }`}
+                <div key={actionKey} className="flex flex-col items-center gap-1.5">
+                  <a
+                    href="https://andcg.onrender.com/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={actionButtonClassName}
+                    aria-label={localizedAriaLabel}
                   >
-                    {localizedLabel}
-                  </span>
-
-                </a>
+                    {actionIcon}
+                  </a>
+                  {actionLabel}
+                </div>
               );
             }
 
@@ -1220,40 +1160,22 @@ export default function Hero() {
               actionKey === 'alumni'
             ) {
               return (
-                <Link
-                  key={actionKey}
-                  href={
-                    actionKey === 'visit3d'
-                      ? '/visite-3d'
-                      : actionKey === 'alumni'
-                        ? '/alumni'
-                        : '/concours'
-                  }
-                  className={commonClassName}
-                  aria-label={localizedAriaLabel}
-                >
-
-                  <Icon
-                    size={20}
-                    aria-hidden="true"
-                    className={
-                      isSelected
-                        ? 'text-amber-200'
-                        : 'text-white'
+                <div key={actionKey} className="flex flex-col items-center gap-1.5">
+                  <Link
+                    href={
+                      actionKey === 'visit3d'
+                        ? '/visite-3d'
+                        : actionKey === 'alumni'
+                          ? '/alumni'
+                          : '/concours'
                     }
-                  />
-
-                  <span
-                    className={`text-[10px] font-semibold leading-tight ${
-                      isSelected
-                        ? 'text-amber-200'
-                        : 'text-white'
-                    }`}
+                    className={actionButtonClassName}
+                    aria-label={localizedAriaLabel}
                   >
-                    {localizedLabel}
-                  </span>
-
-                </Link>
+                    {actionIcon}
+                  </Link>
+                  {actionLabel}
+                </div>
               );
             }
 
@@ -1264,41 +1186,20 @@ export default function Hero() {
              */
 
             return (
-              <button
-                key={actionKey}
-                type="button"
-                onClick={() => {
-                  setSelectedAction(actionKey);
-
-                  window.dispatchEvent(
-                    new Event('open-inptic-chat'),
-                  );
-                }}
-                className={commonClassName}
-                aria-label={localizedAriaLabel}
-              >
-
-                <Icon
-                  size={20}
-                  aria-hidden="true"
-                  className={
-                    isSelected
-                      ? 'text-amber-200'
-                      : 'text-white'
-                  }
-                />
-
-                <span
-                  className={`text-[10px] font-semibold leading-tight ${
-                    isSelected
-                      ? 'text-amber-200'
-                      : 'text-white'
-                  }`}
+              <div key={actionKey} className="flex flex-col items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedAction(actionKey);
+                    window.dispatchEvent(new Event('open-inptic-chat'));
+                  }}
+                  className={actionButtonClassName}
+                  aria-label={localizedAriaLabel}
                 >
-                  {localizedLabel}
-                </span>
-
-              </button>
+                  {actionIcon}
+                </button>
+                {actionLabel}
+              </div>
             );
           },
         )}

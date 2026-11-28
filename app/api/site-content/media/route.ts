@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { revalidateTag } from 'next/cache';
 import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeSuperAdminRequest } from '@/lib/staff-storage';
@@ -96,6 +97,8 @@ async function siteAuditedPOST(request: NextRequest) {
   } finally {
     client.release();
   }
+
+  revalidateTag('site-media');
 
   if (previousPath && previousPath !== savedPath) {
     try {
