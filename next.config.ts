@@ -4,9 +4,44 @@ import { SITE_IMAGE_SLOTS } from './lib/site-content';
 const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingIncludes: {
-    '/api/library/books': ['./migration/library_books_from_pdf.csv'],
-    '/api/library/file': ['./migration/library_books_from_pdf.csv'],
-    '/api/library/cover': ['./migration/library_books_from_pdf.csv'],
+    '/api/library/books': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/file': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+    ],
+    '/api/library/cover': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/mobile/books': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/mobile/search': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/mobile/stats': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/admin': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
+    '/api/library/admin/import': [
+      './migration/library_books_from_pdf.csv',
+      './app/bibliotheque/livres/**/*',
+      './app/bibliotheque/images/**/*',
+    ],
   },
   async headers() {
     return [

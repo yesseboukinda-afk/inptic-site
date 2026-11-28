@@ -7,6 +7,7 @@ import {
   resolveLegacyLibraryPath,
 } from '@/lib/library';
 import { libraryCsvField, parseLibraryCsv, safeLibraryAssetName } from '@/lib/library-csv.mjs';
+import { importLibraryFileBooks, shouldUseLibraryFileCatalog } from '@/lib/library-file-catalog.mjs';
 import { NextRequest, NextResponse } from 'next/server';
 import type { PoolClient } from 'pg';
 
@@ -217,6 +218,16 @@ export async function POST(request: NextRequest) {
     }
     console.error('[Library import API] Source catalog validation failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json({ error: 'Impossible de lire ou vérifier les fichiers de la bibliothèque.' }, { status: 503 });
+  }
+
+  if (shouldUseLibraryFileCatalog()) {
+    try {
+      const result = await importLibraryFileBooks(books, !importSource);
+      return NextResponse.json({ ...result, total: books.length, skippedMissing }, { headers: LIBRARY_NO_STORE_HEADERS });
+    } catch (error) {
+      console.error('[Library import API] File-catalog update failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      return NextResponse.json({ error: 'Impossible de mettre à jour le catalogue de fichiers.' }, { status: 503 });
+    }
   }
 
   let client: PoolClient;

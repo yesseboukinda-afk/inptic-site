@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, BookOpen, Download, FileSpreadsheet, LoaderCircle, Plus, Search, ShieldCheck, Trash2, Upload, Users } from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, FileSpreadsheet, LoaderCircle, Plus, Search, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { isSuperAdminRole } from '@/lib/roles';
 import StatusAnimation from '@/components/StatusAnimation';
@@ -25,7 +25,6 @@ type AdminBook = {
 
 type Stats = {
   books: number;
-  users: number;
   downloads: number;
 };
 
@@ -427,13 +426,12 @@ export default function LibraryAdminPage() {
         {error && <p role="alert" className="border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</p>}
         {notice && <p role="status" className="border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">{notice}</p>}
         {stats && (
-          <section aria-label="Statistiques" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <section aria-label="Statistiques" className="grid gap-3 sm:grid-cols-2">
             {[
-              { label: 'Ouvrages', value: stats.books, icon: BookOpen },
-              { label: 'Comptes du site', value: stats.users, icon: Users },
-              { label: 'Téléchargements', value: stats.downloads, icon: Download },
+              { label: 'Ouvrages au total', value: stats.books, icon: BookOpen },
+              { label: 'Téléchargements cumulés', value: stats.downloads, icon: Download },
             ].map(({ label, value, icon: Icon }) => (
-              <div key={label} className="flex items-center gap-3 border border-slate-200 bg-white p-4 shadow-sm">
+              <div key={label} className="flex items-center gap-3 border border-slate-200 bg-white p-4 shadow-sm sm:max-w-sm">
                 <Icon size={20} className="text-cyan-800" aria-hidden="true" />
                 <div><p className="text-xl font-black">{Number(value).toLocaleString('fr-FR')}</p><p className="text-xs text-slate-500">{label}</p></div>
               </div>
@@ -444,7 +442,7 @@ export default function LibraryAdminPage() {
         <section className="border border-cyan-200 bg-cyan-50 p-5 shadow-sm sm:p-7">
           <h2 className="flex items-center gap-2 text-xl font-bold"><FileSpreadsheet size={19} aria-hidden="true" /> Livres des fichiers source</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
-            Synchronisez les ouvrages déjà présents dans le dépôt et leurs métadonnées. Ils seront ajoutés à la liste ci-dessous,
+            Synchronisez les ouvrages déjà présents dans le dépôt et leurs métadonnées. Ils seront ajoutés à la grille ci-dessous,
             où vous pourrez modifier leurs informations ou remplacer et supprimer leurs PDF.
           </p>
           <button type="button" onClick={() => void importSourceBooks()} disabled={importing || saving || generatingCovers} className="mt-4 inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">
@@ -484,11 +482,9 @@ export default function LibraryAdminPage() {
           <form onSubmit={createBook} className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="text-sm font-semibold">Titre *<input name="title" required maxLength={300} className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
             <label className="text-sm font-semibold">Auteur<input name="author" maxLength={200} className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
-            <label className="text-sm font-semibold">Catégorie<input name="category" maxLength={120} className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
             <label className="text-sm font-semibold">Langue<input name="language" maxLength={80} className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
             <label className="text-sm font-semibold">Édition<input name="edition" maxLength={120} className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
             <label className="text-sm font-semibold">Nombre de pages<input name="pageCount" type="number" min="0" max="100000" defaultValue="0" className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
-            <label className="text-sm font-semibold sm:col-span-2 lg:col-span-3">Description<textarea name="description" rows={3} maxLength={12000} className="mt-1 w-full border border-slate-300 px-3 py-2 font-normal" /></label>
             <label className="text-sm font-semibold">PDF (50 Mo maximum) *<input name="file" type="file" accept="application/pdf,.pdf" required className="mt-2 block w-full text-sm font-normal" /></label>
             <label className="text-sm font-semibold">Couverture personnalisée (facultative)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm font-normal" /><span className="mt-1 block text-xs font-normal text-slate-500">Sans image, la première page du PDF sera utilisée automatiquement.</span></label>
             <div className="flex items-end"><button type="submit" disabled={saving || generatingCovers} className="inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} aria-hidden="true" />} Publier dans le catalogue</button></div>
@@ -497,8 +493,13 @@ export default function LibraryAdminPage() {
 
         <section>
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div><h2 className="text-xl font-bold">Gérer les ouvrages</h2><p className="mt-1 text-sm text-slate-600">48 ouvrages par page.</p></div>
-            <label className="relative block w-full sm:max-w-sm"><span className="sr-only">Rechercher un livre</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); setSelectedIds([]); }} placeholder="Titre, auteur, description…" className="min-h-11 w-full border border-slate-300 bg-white pl-9 pr-3 text-sm" /></label>
+            <div>
+              <h2 className="text-xl font-bold">Gérer les ouvrages</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {stats ? `${Number(stats.books).toLocaleString('fr-FR')} ouvrages au total · ` : ''}48 ouvrages par page.
+              </p>
+            </div>
+            <label className="relative block w-full sm:max-w-sm"><span className="sr-only">Rechercher un livre</span><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true" /><input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); setSelectedIds([]); }} placeholder="Titre ou auteur…" className="min-h-11 w-full border border-slate-300 bg-white pl-9 pr-3 text-sm" /></label>
           </div>
           {busy ? <div className="grid min-h-40 place-items-center"><StatusAnimation label="Chargement des ouvrages" /></div> : (
             <div className="mt-4 space-y-3">
@@ -511,30 +512,55 @@ export default function LibraryAdminPage() {
                   <Trash2 size={15} aria-hidden="true" /> Supprimer la sélection ({selectedIds.length})
                 </button>
               </div>
-              {books.map((book) => (
-                <details key={book.id} className="border border-slate-200 bg-white shadow-sm">
-                  <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 p-4">
-                    <span className="flex items-center gap-3"><input type="checkbox" aria-label={`Sélectionner ${book.title}`} checked={selectedIds.includes(book.id)} onClick={(event) => event.stopPropagation()} onChange={() => toggleSelected(book.id)} /><span><strong>{book.title}</strong><span className="ml-2 text-sm text-slate-500">{book.author || 'Auteur inconnu'}</span></span></span>
-                    <span className="flex items-center gap-3 text-xs text-slate-500">{book.downloadCount} téléchargements</span>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {books.map((book) => (
+                <details key={book.id} className="overflow-hidden border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                  <summary className="cursor-pointer list-none p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-cyan-700">
+                    <div className="flex min-h-40 gap-3">
+                      <div className="relative aspect-[3/4] w-24 shrink-0 overflow-hidden bg-gradient-to-br from-slate-900 via-blue-950 to-cyan-900">
+                        <BookOpen size={30} className="absolute inset-0 m-auto text-cyan-100/80" aria-hidden="true" />
+                        {(book.coverPath || book.legacyCoverName) && (
+                          <img
+                            src={`/api/library/cover?id=${encodeURIComponent(book.id)}`}
+                            alt=""
+                            loading="lazy"
+                            onError={(event) => { event.currentTarget.hidden = true; }}
+                            className="absolute inset-0 h-full w-full object-cover"
+                          />
+                        )}
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex items-start justify-between gap-2">
+                          <input type="checkbox" aria-label={`Sélectionner ${book.title}`} checked={selectedIds.includes(book.id)} onClick={(event) => event.stopPropagation()} onChange={() => toggleSelected(book.id)} />
+                          <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-slate-500" aria-label={`${book.downloadCount} téléchargements`}>
+                            <Download size={13} aria-hidden="true" /> {book.downloadCount.toLocaleString('fr-FR')}
+                          </span>
+                        </div>
+                        <strong className="mt-3 line-clamp-3 text-sm leading-5">{book.title}</strong>
+                        <span className="mt-1 line-clamp-2 text-xs text-slate-500">{book.author || 'Auteur inconnu'}</span>
+                        <span className="mt-auto pt-3 text-xs font-bold text-cyan-800">Modifier l’ouvrage</span>
+                      </div>
+                    </div>
                   </summary>
-                  <form onSubmit={(event) => void editBook(event, book)} className="grid gap-3 border-t border-slate-100 p-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {book.legacyFileName && <p className="text-xs text-slate-500 sm:col-span-2 lg:col-span-3">PDF source : {book.legacyFileName}</p>}
+                  <form onSubmit={(event) => void editBook(event, book)} className="grid gap-3 border-t border-slate-100 p-4">
+                    {book.legacyFileName && <p className="text-xs text-slate-500">PDF source : {book.legacyFileName}</p>}
                     <label className="text-xs font-semibold">Titre<input name="title" required defaultValue={book.title} maxLength={300} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold">Auteur<input name="author" defaultValue={book.author} maxLength={200} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
-                    <label className="text-xs font-semibold">Catégorie<input name="category" defaultValue={book.category} maxLength={120} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
+                    <input type="hidden" name="category" value={book.category} />
+                    <input type="hidden" name="description" value={book.description} />
                     <label className="text-xs font-semibold">Langue<input name="language" defaultValue={book.language} maxLength={80} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold">Édition<input name="edition" defaultValue={book.edition} maxLength={120} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold">Pages<input name="pageCount" type="number" min="0" max="100000" defaultValue={book.pageCount} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
-                    <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">Description<textarea name="description" rows={2} defaultValue={book.description} maxLength={12000} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold">Remplacer le PDF (50 Mo max)<input name="file" type="file" accept="application/pdf,.pdf" className="mt-1 block w-full text-sm font-normal" /><span className="mt-1 block font-normal text-slate-500">Sans nouvelle couverture personnalisée, la première page du PDF remplacera automatiquement la couverture.</span></label>
                     <label className="text-xs font-semibold">Remplacer la couverture (JPG, PNG ou WebP, 5 Mo max)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm font-normal" /></label>
-                    <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
+                    <div className="flex flex-wrap gap-2">
                       <button type="submit" disabled={saving || generatingCovers} className="min-h-10 bg-cyan-800 px-4 text-sm font-bold text-white disabled:opacity-50">Enregistrer</button>
                       <button type="button" disabled={saving || generatingCovers} onClick={() => void deleteBook(book)} className="inline-flex min-h-10 items-center gap-2 border border-red-200 px-4 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={15} aria-hidden="true" /> Supprimer</button>
                     </div>
                   </form>
                 </details>
-              ))}
+                ))}
+              </div>
               {!books.length && <p className="border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">Aucun ouvrage trouvé.</p>}
               {pageCount > 1 && <nav aria-label="Pagination de l’administration" className="flex items-center justify-center gap-4 py-3">
                 <button type="button" onClick={() => { setPage((value) => Math.max(1, value - 1)); setSelectedIds([]); }} disabled={page <= 1 || busy} className="min-h-10 border border-slate-300 px-4 text-sm font-semibold disabled:opacity-40">Précédent</button>

@@ -1,5 +1,6 @@
 import 'server-only';
 import { getPostgresPool } from '@/lib/postgres';
+import { filterLibraryFileCatalog, getLibraryFileCatalog, shouldUseLibraryFileCatalog } from '@/lib/library-file-catalog.mjs';
 
 type MobileBookOptions = {
   type?: string;
@@ -10,6 +11,29 @@ type MobileBookOptions = {
 };
 
 export async function getMobileLibraryBooks(options: MobileBookOptions) {
+  if (shouldUseLibraryFileCatalog()) {
+    const catalog = await getLibraryFileCatalog();
+    const filtered = filterLibraryFileCatalog(catalog, {
+      search: options.query,
+      category: options.category,
+      language: options.language,
+      sort: options.type === 'popular' ? 'downloads' : 'date',
+      limit: options.limit,
+    });
+    return filtered.books.map((book) => ({
+      id: book.id,
+      titre: book.title,
+      auteur: book.author,
+      categorie: book.category,
+      langue: book.language,
+      description: book.description,
+      couverture_url: book.coverPath || book.legacyCoverName ? `/api/library/cover?id=${encodeURIComponent(book.id)}` : null,
+      pdf_url: book.filePath || book.legacyFileName ? `/api/library/file?id=${encodeURIComponent(book.id)}` : null,
+      telechargements: book.downloadCount,
+      date_ajout: book.createdAt,
+    }));
+  }
+
   const values: unknown[] = [];
   const filters = ['is_public = TRUE'];
   const query = options.query?.trim().slice(0, 120);

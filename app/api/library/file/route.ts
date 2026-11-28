@@ -7,6 +7,7 @@ import { createLibraryReadStream } from '@/lib/library-stream';
 import {
   getLibraryFileBook,
   getLibraryFileCatalog,
+  incrementLibraryFileDownloadCount,
   isLibraryDatabaseUnavailable,
   shouldFallbackToLibraryFiles,
   shouldUseLibraryFileCatalog,
@@ -76,7 +77,18 @@ async function serveFileCatalogBook(request: NextRequest, id: string) {
   if (!fileStat.isFile()) return NextResponse.json({ error: 'Fichier du livre introuvable.' }, { status: 404 });
   const download = request.nextUrl.searchParams.get('download') === '1';
   const filename = `${book.title.replace(/[\\/:*?"<>|]/g, '_').slice(0, 120) || 'livre'}.pdf`;
-  return fileResponse(request, fullPath, fileStat.size, filename, download);
+  return fileResponse(
+    request,
+    fullPath,
+    fileStat.size,
+    filename,
+    download,
+    download && !request.headers.has('range')
+      ? async () => {
+          await incrementLibraryFileDownloadCount(id);
+        }
+      : undefined,
+  );
 }
 
 export async function GET(request: NextRequest) {
