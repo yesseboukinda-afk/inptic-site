@@ -3,6 +3,7 @@ import { getPostgresPool } from '@/lib/postgres';
 import { isSmtpEmailConfigured, sendSmtpEmail } from '@/lib/smtp-email';
 import { RSS_SOURCES } from '@/lib/techVeilleSources';
 import { fetchTechNewsFromSource, type TechNewsItem } from '@/lib/tech-veille';
+import { getLibrevilleWeek } from '@/lib/newsletter-schedule.mjs';
 
 const NEWSLETTER_TIME_ZONE = 'Africa/Libreville';
 const DIGEST_REGIONS = ['Gabon', 'Afrique', 'Asie', 'Europe', 'Inde', 'International'] as const;
@@ -130,45 +131,6 @@ export async function claimDelivery(publicationId: string, email: string): Promi
     console.error('Erreur de réservation d’un envoi newsletter:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return 'failed';
   }
-}
-
-function getLibrevilleWeek(now: Date, completedWeek = false) {
-  const dateParts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: NEWSLETTER_TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    weekday: 'short',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => dateParts.find((item) => item.type === type)?.value || '';
-  const year = Number(part('year'));
-  const month = Number(part('month'));
-  const day = Number(part('day'));
-  const todayUtc = new Date(Date.UTC(year, month - 1, day));
-  const daysSinceMonday = (todayUtc.getUTCDay() + 6) % 7;
-  const mondayUtc = new Date(Date.UTC(year, month - 1, day - daysSinceMonday));
-  const isFriday = part('weekday') === 'Fri';
-  const isScheduledTime = isFriday && Number(part('hour')) === 17;
-  if (completedWeek && daysSinceMonday < 4) {
-    mondayUtc.setUTCDate(mondayUtc.getUTCDate() - 7);
-  }
-  const weekOf = [
-    mondayUtc.getUTCFullYear(),
-    String(mondayUtc.getUTCMonth() + 1).padStart(2, '0'),
-    String(mondayUtc.getUTCDate()).padStart(2, '0'),
-  ].join('-');
-
-  return {
-    weekOf,
-    start: new Date(mondayUtc.getTime() - 60 * 60 * 1000),
-    end: completedWeek && !isFriday
-      ? new Date(mondayUtc.getTime() + 4 * 24 * 60 * 60 * 1000 + 23 * 60 * 60 * 1000 - 1)
-      : now,
-    isFriday,
-    isScheduledTime,
-  };
 }
 
 function formatDigestItems(

@@ -5,12 +5,17 @@ import { deleteStoredFile } from '@/lib/localStorage';
 import { authorizeLibraryAdmin, LIBRARY_FILE_BUCKET, LIBRARY_NO_STORE_HEADERS, normalizeLibraryBook } from '@/lib/library';
 import { deleteLibraryAsset, saveLibraryAsset } from '@/lib/library-assets';
 import {
+  addLibraryFileBook,
+  deleteLibraryFileBooks,
   filterLibraryFileCatalog,
   getLibraryFileBook,
   getLibraryFileCatalog,
+  importLibraryFileBooks,
   isLibraryDatabaseUnavailable,
   shouldFallbackToLibraryFiles,
   shouldUseLibraryFileCatalog,
+  shouldUseLibraryFileCatalogForWrite,
+  updateLibraryFileBook,
 } from '@/lib/library-file-catalog.mjs';
 import { isSuperAdminRole } from '@/lib/roles';
 import { NextRequest, NextResponse } from 'next/server';
@@ -108,19 +113,14 @@ export async function GET(request: NextRequest) {
   let queryStage = 'authentification';
 
   if (shouldUseLibraryFileCatalog()) {
-    const user = request.nextUrl.searchParams.get('admin') === '1'
-      ? await getAuthenticatedUser(request)
-      : null;
-    if (!user || !isSuperAdminRole(user.role)) {
-      try {
-        return await getFileCatalogResponse(request);
-      } catch (error) {
-        console.error('[Library API] File catalog query failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
-        return NextResponse.json({ error: 'Le catalogue de la bibliothèque est indisponible.' }, {
-          status: 503,
-          headers: LIBRARY_NO_STORE_HEADERS,
-        });
-      }
+    try {
+      return await getFileCatalogResponse(request);
+    } catch (error) {
+      console.error('[Library API] File catalog query failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      return NextResponse.json({ error: 'Le catalogue de la bibliothèque est indisponible.' }, {
+        status: 503,
+        headers: LIBRARY_NO_STORE_HEADERS,
+      });
     }
   }
 
@@ -251,7 +251,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const auth = await authorizeLibraryAdmin(request);
   if ('error' in auth) return auth.error;
-  if (!process.env.DATABASE_URL) {
+  const useFileCatalog = shouldUseLibraryFileCatalogForWrite();
+  if (!useFileCatalog && !process.env.DATABASE_URL) {
     return NextResponse.json({ error: 'PostgreSQL n’est pas configuré.' }, { status: 503 });
   }
 
@@ -292,6 +293,37 @@ export async function POST(request: NextRequest) {
     else if (cover.type === 'image/png' && coverBytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a') coverMime = cover.type;
     else if (cover.type === 'image/webp' && coverBytes.subarray(0, 4).toString('ascii') === 'RIFF' && coverBytes.subarray(8, 12).toString('ascii') === 'WEBP') coverMime = cover.type;
     else return NextResponse.json({ error: 'La couverture doit être une image JPG, PNG ou WebP valide.' }, { status: 400 });
+  }
+
+  if (useFileCatalog) {
+    const assetId = randomUUID();
+    const pdfFileName = `upload-${assetId}.pdf`;
+    const extension = coverMime === 'image/jpeg' ? 'jpg' : coverMime === 'image/png' ? 'png' : 'webp';
+    const coverFileName = coverBytes && coverMime ? `upload-${assetId}.${extension}` : null;
+    const savedAssets: Array<{ kind: 'books' | 'covers'; filename: string }> = [];
+    try {
+      await saveLibraryAsset('books', pdfFileName, pdfBytes);
+      savedAssets.push({ kind: 'books', filename: pdfFileName });
+      if (coverBytes && coverFileName) {
+        await saveLibraryAsset('covers', coverFileName, coverBytes);
+        savedAssets.push({ kind: 'covers', filename: coverFileName });
+      }
+      await addLibraryFileBook({
+        title, author, description, category, language, edition, pageCount,
+        fileName: pdfFileName, coverName: coverFileName,
+      });
+      return NextResponse.json({ success: true }, { status: 201, headers: LIBRARY_NO_STORE_HEADERS });
+    } catch (error) {
+      await Promise.all(savedAssets.map(async (asset) => {
+        try {
+          await deleteLibraryAsset(asset.kind, asset.filename);
+        } catch (cleanupError) {
+          console.error('[Library API] Uploaded file-catalog asset cleanup failed:', cleanupError);
+        }
+      }));
+      console.error('[Library API] File-catalog book upload failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      return NextResponse.json({ error: 'Impossible d’ajouter le livre au catalogue de fichiers.' }, { status: 503 });
+    }
   }
 
   const id = randomUUID();
@@ -384,6 +416,97 @@ export async function PATCH(request: NextRequest) {
   }
   if (onlyIfCoverMissing && (!coverBytes || pdfBytes)) {
     return NextResponse.json({ error: 'Une image de couverture est requise pour cette opération.' }, { status: 400 });
+  }
+
+  if (shouldUseLibraryFileCatalog()) {
+    let existingBook: Awaited<ReturnType<typeof getLibraryFileCatalog>>[number] | null = null;
+    try {
+      existingBook = getLibraryFileBook(await getLibraryFileCatalog(), id);
+    } catch (error) {
+      console.error('[Library API] File-catalog book lookup failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      return NextResponse.json({ error: 'Impossible de lire le catalogue de fichiers.' }, { status: 503 });
+    }
+    if (!existingBook) return NextResponse.json({ error: 'Livre introuvable.' }, { status: 404 });
+    if (onlyIfCoverMissing && existingBook.legacyCoverName) {
+      return NextResponse.json({ success: true, skipped: true }, { headers: LIBRARY_NO_STORE_HEADERS });
+    }
+
+    const extension = coverMime === 'image/jpeg' ? 'jpg' : coverMime === 'image/png' ? 'png' : 'webp';
+    const newCoverFileName = coverBytes && coverMime ? `upload-${randomUUID()}.${extension}` : null;
+    const newPdfFileName = pdfBytes ? `upload-${randomUUID()}.pdf` : null;
+    const savedAssets: Array<{ kind: 'books' | 'covers'; filename: string }> = [];
+    let catalogUpdated = false;
+    try {
+      if (newCoverFileName && coverBytes) {
+        await saveLibraryAsset('covers', newCoverFileName, coverBytes);
+        savedAssets.push({ kind: 'covers', filename: newCoverFileName });
+      }
+      if (newPdfFileName && pdfBytes) {
+        await saveLibraryAsset('books', newPdfFileName, pdfBytes);
+        savedAssets.push({ kind: 'books', filename: newPdfFileName });
+      }
+      const result = await updateLibraryFileBook(id, {
+        title, author, description, category, language, edition, pageCount,
+        fileName: newPdfFileName || existingBook.legacyFileName || '',
+        coverName: newCoverFileName || existingBook.legacyCoverName,
+        onlyIfCoverMissing,
+      });
+      if (!result || result.skipped) {
+        await Promise.all(savedAssets.map(async (asset) => {
+          try {
+            await deleteLibraryAsset(asset.kind, asset.filename);
+          } catch (cleanupError) {
+            console.error('[Library API] Unused file-catalog replacement cleanup failed:', cleanupError);
+          }
+        }));
+        return result
+          ? NextResponse.json({ success: true, skipped: true }, { headers: LIBRARY_NO_STORE_HEADERS })
+          : NextResponse.json({ error: 'Livre introuvable.' }, { status: 404 });
+      }
+      catalogUpdated = true;
+
+      let cleanupWarning = false;
+      const updatedBooks = await getLibraryFileCatalog();
+      const inUseFiles = new Set(updatedBooks.map((book) => book.legacyFileName).filter(Boolean));
+      const inUseCovers = new Set(updatedBooks.map((book) => book.legacyCoverName).filter(Boolean));
+      if (newPdfFileName && result.previousFileName && !inUseFiles.has(result.previousFileName)) {
+        try {
+          await deleteLibraryAsset('books', result.previousFileName);
+        } catch (cleanupError) {
+          cleanupWarning = true;
+          console.error('[Library API] Replaced file-catalog PDF cleanup failed:', cleanupError);
+        }
+      }
+      if (newCoverFileName && result.previousCoverName && !inUseCovers.has(result.previousCoverName)) {
+        try {
+          await deleteLibraryAsset('covers', result.previousCoverName);
+        } catch (cleanupError) {
+          cleanupWarning = true;
+          console.error('[Library API] Replaced file-catalog cover cleanup failed:', cleanupError);
+        }
+      }
+      return NextResponse.json({
+        success: true,
+        ...(cleanupWarning ? { warning: 'Le livre a été modifié, mais un ancien fichier doit être nettoyé.' } : {}),
+      }, { headers: LIBRARY_NO_STORE_HEADERS });
+    } catch (error) {
+      if (catalogUpdated) {
+        console.error('[Library API] Updated book cleanup failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+        return NextResponse.json({
+          success: true,
+          warning: 'Le livre a été modifié, mais le nettoyage des anciens fichiers reste à vérifier.',
+        }, { headers: LIBRARY_NO_STORE_HEADERS });
+      }
+      await Promise.all(savedAssets.map(async (asset) => {
+        try {
+          await deleteLibraryAsset(asset.kind, asset.filename);
+        } catch (cleanupError) {
+          console.error('[Library API] Replacement file-catalog asset cleanup failed:', cleanupError);
+        }
+      }));
+      console.error('[Library API] File-catalog book update failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      return NextResponse.json({ error: 'Impossible de modifier ce livre dans le catalogue de fichiers.' }, { status: 503 });
+    }
   }
 
   const extension = coverMime === 'image/jpeg' ? 'jpg' : coverMime === 'image/png' ? 'png' : 'webp';
@@ -531,6 +654,51 @@ export async function DELETE(request: NextRequest) {
     .map((value) => value.trim());
   if (!ids.length || ids.length > 100 || ids.some((id) => !isValidBookId(id))) {
     return NextResponse.json({ error: 'Sélection de livres invalide (100 maximum).' }, { status: 400 });
+  }
+  if (shouldUseLibraryFileCatalog()) {
+    let deletedCount = 0;
+    try {
+      const deletedBooks = await deleteLibraryFileBooks(ids);
+      if (!deletedBooks.length) return NextResponse.json({ error: 'Aucun livre correspondant.' }, { status: 404 });
+      deletedCount = deletedBooks.length;
+      const remainingBooks = await getLibraryFileCatalog();
+      const usedPdfs = new Set(remainingBooks.map((book) => book.legacyFileName).filter(Boolean));
+      const usedCovers = new Set(remainingBooks.map((book) => book.legacyCoverName).filter(Boolean));
+      let cleanupWarning = false;
+      await Promise.all(deletedBooks.map(async (book) => {
+        if (book.fileName && !usedPdfs.has(book.fileName)) {
+          try {
+            await deleteLibraryAsset('books', book.fileName);
+          } catch (cleanupError) {
+            cleanupWarning = true;
+            console.error('[Library API] Deleted file-catalog PDF cleanup failed:', cleanupError);
+          }
+        }
+        if (book.coverName && !usedCovers.has(book.coverName)) {
+          try {
+            await deleteLibraryAsset('covers', book.coverName);
+          } catch (cleanupError) {
+            cleanupWarning = true;
+            console.error('[Library API] Deleted file-catalog cover cleanup failed:', cleanupError);
+          }
+        }
+      }));
+      return NextResponse.json({
+        success: true,
+        deleted: deletedBooks.length,
+        ...(cleanupWarning ? { warning: 'Les ouvrages ont été retirés du catalogue, mais certains fichiers doivent être nettoyés.' } : {}),
+      }, { headers: LIBRARY_NO_STORE_HEADERS });
+    } catch (error) {
+      console.error('[Library API] File-catalog book deletion failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
+      if (deletedCount) {
+        return NextResponse.json({
+          success: true,
+          deleted: deletedCount,
+          warning: 'Les ouvrages ont été retirés du catalogue, mais certains fichiers doivent être nettoyés.',
+        }, { headers: LIBRARY_NO_STORE_HEADERS });
+      }
+      return NextResponse.json({ error: 'Impossible de supprimer ces livres du catalogue de fichiers.' }, { status: 503 });
+    }
   }
   try {
     const result = await getPostgresPool().query(

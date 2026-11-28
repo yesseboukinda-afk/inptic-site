@@ -19,9 +19,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const result = await sendWeeklyTechDigest();
-    const status = result.status === 'not_configured' || result.status === 'failed'
-      ? 503
-      : 200;
+    const status = result.status === 'not_scheduled_time'
+      ? 409
+      : result.status === 'not_configured' || result.status === 'failed'
+        ? 503
+        : 200;
     return NextResponse.json(result, { status, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error(

@@ -1,6 +1,10 @@
 .next
 node_modules
 data/
+app/bibliotheque/livres/catalog.csv
+app/bibliotheque/livres/.catalog.lock
+app/bibliotheque/livres/upload-*.pdf
+app/bibliotheque/images/upload-*.*
 strapi/.tmp/
 out
 npm-debug.log*

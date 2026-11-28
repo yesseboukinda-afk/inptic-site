@@ -2,11 +2,9 @@
 name: Envoi de la revue IT hebdomadaire
 
 env:
-  NEWSLETTER_DIGEST_URL: https://inptic-ga.org/api/newsletter/weekly-digest
+  NEWSLETTER_DIGEST_URL: ${{ vars.NEWSLETTER_DIGEST_URL || 'https://inptic-ga.org/api/newsletter/weekly-digest' }}
 
 'on':
-  schedule:
-    - cron: '*/5 16 * * 5'
   workflow_dispatch:
 
 jobs:

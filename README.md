@@ -242,34 +242,24 @@ site et les opérations sensibles sont revérifiées côté serveur.
 Pour une base existante, exécuter également `scripts/26_library_guest_likes.sql`
 afin d'activer les J’aime sans connexion.
 
-Les PDF disponibles pour React sont présents dans `app/bibliotheque/livres`.
-Les couvertures peuvent être placées dans `app/bibliotheque/images` ou
-stockées ailleurs en définissant `LIBRARY_COVERS_DIR`. Le lecteur React sert les PDF via une route contrôlée,
-plutôt que de les exposer comme des fichiers statiques. En production, vérifier
-que ces fichiers sont présents sur le serveur Node après déploiement ; pour les
-hébergeurs qui séparent le code construit des médias, définir `LIBRARY_BOOKS_DIR`
-et `LIBRARY_COVERS_DIR` avec les chemins absolus vers leurs emplacements
-persistants. Les valeurs par défaut sont `app/bibliotheque/livres` et
-`app/bibliotheque/images`. Les uploads de livres par l’administration sont
-écrits dans ces répertoires ; PostgreSQL conserve leurs métadonnées et les noms
-des fichiers. Sur LWS, définir `LIBRARY_BOOKS_DIR` et `LIBRARY_COVERS_DIR` vers
-des répertoires persistants accessibles en écriture pour que ces uploads
-survivent aux redéploiements. Les livres personnels restent dans le stockage
-privé défini par `PRIVATE_STORAGE_DIR`.
+Les PDF de la bibliothèque sont stockés dans `app/bibliotheque/livres` et les
+couvertures dans `app/bibliotheque/images`. Le lecteur React les sert par une
+route contrôlée, plutôt que de les exposer comme des fichiers statiques. Les
+métadonnées initiales proviennent de `migration/library_books_from_pdf.csv`.
+Le catalogue modifiable et les compteurs de téléchargements sont enregistrés
+dans `app/bibliotheque/livres/catalog.csv`, créé à la première modification.
+Ce fichier et son verrou sont exclus des commits et des synchronisations de
+déploiement afin de préserver les données de production. Les répertoires de
+médias doivent être accessibles en écriture ; si l’hébergeur sépare les médias
+du code construit, définir `LIBRARY_BOOKS_DIR` et `LIBRARY_COVERS_DIR` avec
+leurs chemins absolus persistants.
 
-Le catalogue public peut aussi lire les métadonnées de
-`migration/library_books_from_pdf.csv` sans PostgreSQL : c’est le mode utilisé
-par défaut en développement, et il sert de repli en production si la connexion
-PostgreSQL est indisponible. Les filtres, la recherche, le tri, la pagination,
-les couvertures et la lecture/téléchargement des PDF restent disponibles pour
-les ouvrages présents dans ce fichier. Définir `LIBRARY_CATALOG_SOURCE=file`
-pour imposer ce mode, `LIBRARY_CATALOG_SOURCE=database` pour imposer PostgreSQL,
-ou `LIBRARY_CATALOG_SOURCE=auto` pour essayer PostgreSQL puis utiliser les
-fichiers en cas de panne de connexion. Les favoris, les J’aime, la progression
-de lecture et l’administration restent des fonctions avec état et nécessitent
-PostgreSQL.
-En production, laisser ce réglage absent ou choisir `auto` pour privilégier
-PostgreSQL ; le mode `file` ne sert qu’un catalogue public en lecture seule.
+Le catalogue et les compteurs utilisent les fichiers par défaut, sans dépendre
+de PostgreSQL. `LIBRARY_CATALOG_SOURCE=database` permet de demander
+explicitement l’ancien mode base de données ; `LIBRARY_CATALOG_SOURCE=auto`
+essaie la base, puis bascule sur les fichiers si la connexion est indisponible.
+Les profils, favoris, J’aime et progression de lecture restent des fonctions
+distinctes qui nécessitent leur stockage applicatif.
 
 Le script `scripts/import_legacy_library.mjs` importe les métadonnées des
 ouvrages et, si les CSV sont fournis, les profils de bibliothèque, favoris,
@@ -293,17 +283,17 @@ sont pas importés par ce script. L'application PHP historique n'est pas
 nécessaire au fonctionnement de la bibliothèque React.
 
 Un administrateur peut également importer le CSV des livres depuis
-`/bibliotheque/admin`. Cette méthode utilise la connexion PostgreSQL du site
-et ne demande pas de configurer `DATABASE_URL` sur l'ordinateur de l'administrateur.
-Les PDF et couvertures référencés doivent déjà avoir été déployés sur le serveur.
-L'import est transactionnel, vérifie les fichiers référencés et met à jour un
-livre déjà importé à partir du même nom de PDF sans remettre à zéro ses compteurs.
+`/bibliotheque/admin`. Les PDF et couvertures référencés doivent déjà être
+présents dans les répertoires de la bibliothèque. L'import vérifie les fichiers
+référencés et met à jour `catalog.csv` sans remettre à zéro les compteurs d'un
+livre déjà importé à partir du même nom de PDF.
 Un super administrateur ouvre `/bibliotheque/admin` pour ajouter un PDF avec sa
 couverture, modifier les métadonnées ou remplacer une couverture, et supprimer
 un livre ou une sélection. Les J’aime sont ouverts aux visiteurs et limités à
 un par navigateur et par ouvrage ; les favoris, la collection personnelle et
 l'enregistrement de la progression de lecture demandent une session.
-Le compteur de téléchargements n'augmente qu'à la fin de l'envoi complet du PDF.
+Le compteur de téléchargements stocké dans `catalog.csv` n'augmente qu'à la fin
+de l'envoi complet du PDF.
 
 Les principales fonctions de l'ancienne API mobile sont disponibles sous
 `/api/library/mobile/books` (`type=recent|popular`), `/api/library/mobile/search`
@@ -387,12 +377,16 @@ Pour activer les inscriptions et envois de newsletter :
    (GitHub ne peut pas lire directement les variables configurées sur LWS).
    Ajouter la variable de dépôt `NEWSLETTER_DIGEST_URL` contenant l’URL complète
    `https://votre-domaine.tld/api/newsletter/weekly-digest`. Le workflow
-   `.github/workflows/weekly-tech-digest.yml` tente l’envoi toutes les cinq
-   minutes le vendredi de 16 h à 16 h 55 UTC. Le serveur n’autorise l’envoi
-   qu’à 17 h, heure du Gabon (Africa/Libreville) ; une tâche retardée ne peut
-   donc pas expédier la revue à 22 h. L’envoi utilise la configuration SMTP et
-   la base PostgreSQL du serveur, comme les autres newsletters. Depuis l’onglet
-   Actions, un lancement manuel suit la même règle d’horaire. Les envois sont
+   Configurer le cron LWS pour chaque vendredi à `17:00`, avec le fuseau
+   `Africa/Libreville` (`0 17 * * 5`). Il doit envoyer un `POST` à
+   `https://votre-domaine.tld/api/newsletter/weekly-digest` avec
+   `Authorization: Bearer $NEWSLETTER_CRON_SECRET`. Le secret doit être défini
+   dans l’environnement du cron et du serveur Node.js. L’API n’accepte l’envoi
+   qu’à cette minute précise ; tout appel tardif reçoit `409`, sans envoi le
+   samedi ni après 17 h. Le workflow GitHub
+   `.github/workflows/weekly-tech-digest.yml` reste manuel uniquement, car ses
+   déclenchements planifiés peuvent être retardés. L’envoi utilise la
+   configuration SMTP et la base PostgreSQL du serveur. Les envois sont
    dédoublonnés pour chaque abonné et chaque semaine.
    Pour simplement prévisualiser la revue dans un navigateur, ouvrir
    `https://votre-domaine.tld/api/newsletter/weekly-digest/preview` ; cet aperçu
