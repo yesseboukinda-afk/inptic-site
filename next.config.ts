@@ -74,6 +74,7 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [65, 70, 75],
     formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 30,
   },
   typescript: {
     // build:next runs route generation and tsc before Next builds the bundle.

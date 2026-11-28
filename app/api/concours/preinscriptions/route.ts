@@ -2,7 +2,7 @@ import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
-import { canAccessStaffService } from '@/lib/roles';
+import { canAccessStaffService, isAlumniRole } from '@/lib/roles';
 import { isAdmissionRegistrationOpen } from '@/lib/admissionsWorkflow';
 
 async function authorizeStaff(request: NextRequest) {
@@ -42,6 +42,9 @@ async function siteAuditedPOST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user?.email) {
     return NextResponse.json({ error: 'Connectez-vous à votre compte candidat avant de vous préinscrire.' }, { status: 401 });
+  }
+  if (isAlumniRole(user.role)) {
+    return NextResponse.json({ error: 'Les comptes Alumni ne peuvent pas effectuer de préinscription candidat.' }, { status: 403 });
   }
 
   const body = await request.json().catch(() => null);

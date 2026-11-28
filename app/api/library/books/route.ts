@@ -356,6 +356,7 @@ export async function PATCH(request: NextRequest) {
   const language = typeof body.language === 'string' ? body.language.trim() : '';
   const edition = typeof body.edition === 'string' ? body.edition.trim() : '';
   const pageCount = Number(body.pageCount);
+  const onlyIfCoverMissing = body.onlyIfCoverMissing === 'true';
   if (!isValidBookId(id) || !title || title.length > 300 || author.length > 200 ||
       description.length > 12_000 || category.length > 120 || language.length > 80 ||
       edition.length > 120 || !Number.isInteger(pageCount) || pageCount < 0 || pageCount > 100_000) {
@@ -380,6 +381,9 @@ export async function PATCH(request: NextRequest) {
     if (pdf.type !== 'application/pdf' || pdfBytes.subarray(0, 5).toString('ascii') !== '%PDF-') {
       return NextResponse.json({ error: 'Le fichier doit être un document PDF valide.' }, { status: 400 });
     }
+  }
+  if (onlyIfCoverMissing && (!coverBytes || pdfBytes)) {
+    return NextResponse.json({ error: 'Une image de couverture est requise pour cette opération.' }, { status: 400 });
   }
 
   const extension = coverMime === 'image/jpeg' ? 'jpg' : coverMime === 'image/png' ? 'png' : 'webp';
@@ -419,6 +423,24 @@ export async function PATCH(request: NextRequest) {
       previousLegacyFileName = existing.rows[0].legacy_file_name;
       previousCoverPath = existing.rows[0].cover_path;
       previousLegacyCoverName = existing.rows[0].legacy_cover_name;
+      if (onlyIfCoverMissing && (previousCoverPath || previousLegacyCoverName)) {
+        await client.query('ROLLBACK');
+        if (newCoverFileName) {
+          try {
+            if (!await deleteLibraryAsset('covers', newCoverFileName)) {
+              console.error('[Library API] A skipped cover update left an unused cover file.');
+            }
+          } catch (cleanupError) {
+            console.error('[Library API] Skipped cover update cleanup failed:', cleanupError);
+            return NextResponse.json({
+              success: true,
+              skipped: true,
+              warning: 'Une couverture existante a été conservée, mais le fichier temporaire n’a pas pu être supprimé.',
+            });
+          }
+        }
+        return NextResponse.json({ success: true, skipped: true });
+      }
       await client.query(
         `UPDATE public.library_books
          SET title = $2, author = $3, description = $4, category = $5, language = $6,

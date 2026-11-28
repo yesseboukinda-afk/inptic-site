@@ -105,7 +105,16 @@ export default function Footer() {
                   href="/institut"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  {t("footer.presentation")}
+                  {t("footer.presentation", "Présentation")}
+                </a>
+              </li>
+
+              <li>
+                <a
+                  href="/institut/gouvernance"
+                  className="transition-colors duration-200 hover:text-[#D4AF37]"
+                >
+                  Gouvernance
                 </a>
               </li>
 
@@ -114,7 +123,7 @@ export default function Footer() {
                   href="/institut/certifications"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  {t("footer.certifications")}
+                  {t("footer.certifications", "Certifications")}
                 </a>
               </li>
 
@@ -166,10 +175,10 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Contact */}
+          {/* Liens rapides publics */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-white">
-              {t("footer.contactTitle", "Contact")}
+              Liens rapides
             </h3>
 
             <ul className="mt-4 space-y-2 text-sm text-slate-300">
@@ -205,19 +214,37 @@ export default function Footer() {
 
               <li>
                 <a
-                  href="/vie-etudiante"
+                  href="/actualites"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  {t("footer.studentLife")}
+                  Actualités
                 </a>
               </li>
 
               <li>
                 <a
-                  href="/entreprises"
+                  href="/recherche/publications"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  {t("footer.companies")}
+                  Publications
+                </a>
+              </li>
+
+              <li>
+                <a
+                  href="/clubs"
+                  className="transition-colors duration-200 hover:text-[#D4AF37]"
+                >
+                  Clubs
+                </a>
+              </li>
+
+              <li>
+                <a
+                  href="/alumni"
+                  className="transition-colors duration-200 hover:text-[#D4AF37]"
+                >
+                  Alumni
                 </a>
               </li>
             </ul>

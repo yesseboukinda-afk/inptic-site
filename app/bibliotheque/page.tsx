@@ -53,6 +53,21 @@ export default function LibraryPage() {
     }
   }, [initial, page]);
 
+  const refreshCatalogCounts = useCallback(async () => {
+    const params = new URLSearchParams({ sort: 'title', page: String(page), limit: '24' });
+    if (initial !== 'ALL') params.set('initial', initial);
+    try {
+      const response = await fetch(`/api/library/books?${params}`, { cache: 'no-store' });
+      const data = await response.json().catch(() => ({})) as CatalogResponse & { error?: string };
+      if (!response.ok) throw new Error(data.error || 'Les compteurs sont indisponibles.');
+      setResult(data);
+    } catch (refreshError) {
+      setError(refreshError instanceof Error
+        ? `Téléchargement terminé, mais les compteurs n’ont pas pu être actualisés : ${refreshError.message}`
+        : 'Téléchargement terminé, mais les compteurs n’ont pas pu être actualisés.');
+    }
+  }, [initial, page]);
+
   useEffect(() => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => void loadCatalog(controller.signal), 250);
@@ -103,7 +118,7 @@ export default function LibraryPage() {
           </div>
           <div className="mt-8 inline-flex items-center gap-2 border-t border-white/20 pt-4 text-sm text-cyan-100">
             <BookOpen size={16} aria-hidden="true" />
-            {result.totalPublicBooks.toLocaleString('fr-FR')} ouvrages · {result.totalDownloads.toLocaleString('fr-FR')} téléchargements
+            {result.totalPublicBooks.toLocaleString('fr-FR')} ouvrages · {result.totalDownloads.toLocaleString('fr-FR')} téléchargements au total
           </div>
         </div>
       </section>
@@ -147,6 +162,7 @@ export default function LibraryPage() {
                       key={book.id}
                       book={book}
                       layout="catalog"
+                      onDownloadComplete={() => void refreshCatalogCounts()}
                     />
                   ))}
                 </div>

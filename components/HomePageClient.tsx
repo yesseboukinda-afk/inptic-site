@@ -2,7 +2,7 @@
 
 import Hero from "@/components/Hero";
 import AnnouncementsCarousel from "@/components/AnnouncementsCarousel";
-import HomeAgenda from "@/components/HomeAgenda";
+import DeferredHomeAgenda from "@/components/DeferredHomeAgenda";
 import LatestYoutubeVideo from "@/components/LatestYoutubeVideo";
 import Link from 'next/link';
 import Image from 'next/image';
@@ -193,7 +193,7 @@ export default function HomePageClient({ youtubeChannelId }: { youtubeChannelId:
             </a>
           </div>
           <div>
-            <HomeAgenda />
+            <DeferredHomeAgenda />
           </div>
           <div>
             <h3 className="font-bold">{t('home.keyFigures')}</h3>

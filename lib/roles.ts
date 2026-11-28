@@ -1,5 +1,5 @@
 export type StaffRole = 'scolarite' | 'direction_etudes' | 'communication' | 'admin';
-export type AppRole = StaffRole | 'directeur' | 'etudiant';
+export type AppRole = StaffRole | 'directeur' | 'etudiant' | 'alumni';
 
 export function normalizeRole(value: unknown): string {
   const values = Array.isArray(value) ? value : [value];
@@ -28,6 +28,7 @@ export function normalizeRole(value: unknown): string {
       'rh_admin',
       'rh_gestionnaire',
       'rh_consultation',
+      'alumni',
     ].includes(role),
   );
 
@@ -65,6 +66,10 @@ export function isStandardAdminRole(value: unknown): boolean {
 
 export function isSuperAdminRole(value: unknown): boolean {
   return normalizeRole(value) === 'superadmin';
+}
+
+export function isAlumniRole(value: unknown): boolean {
+  return normalizeRole(value) === 'alumni';
 }
 
 export function isCommunicationRole(value: unknown): boolean {
@@ -228,6 +233,7 @@ export function isStaffOrAdminUser(email?: string | null, role?: unknown): boole
 export function getRolePath(role: string, _email?: string, assignedService?: unknown): string {
   if (isSuperAdminRole(role)) return '/admin';
   const normalizedRole = normalizeRole(role);
+  if (normalizedRole === 'alumni') return '/alumni';
   const assignment = isStandardAdminRole(normalizedRole)
     ? normalizeStaffService(assignedService)
     : serviceAssignmentForRole(normalizedRole);

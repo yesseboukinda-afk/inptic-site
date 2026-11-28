@@ -1,5 +1,6 @@
 import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag, unstable_cache } from 'next/cache';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { getPostgresPool } from '@/lib/postgres';
 import { canAccessStaffService } from '@/lib/roles';
@@ -51,6 +52,24 @@ function normalizeRow(row: Record<string, unknown>): ResearchPublication {
   };
 }
 
+const getCachedPublications = unstable_cache(
+  async (): Promise<ResearchPublication[]> => {
+    const { rows } = await getPostgresPool().query(
+      `SELECT * FROM public.publications
+       WHERE slug NOT IN (
+         'deploiement-resilience-iot-foret-equatoriale-gabon',
+         'cybersecurite-souveraine-si-administrations-publiques',
+         'optimisation-routage-fibre-ftth-libreville',
+         'apprentissage-automatique-langues-nationales-gabon'
+       )
+       ORDER BY year DESC, publication_date DESC`,
+    );
+    return rows.map((row) => normalizeRow(row as Record<string, unknown>));
+  },
+  ['publications-list-v1'],
+  { revalidate: 60, tags: ['publications'] },
+);
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const domainFilter = searchParams.get('domain');
@@ -66,17 +85,7 @@ export async function GET(request: NextRequest) {
     );
   }
   try {
-    const { rows } = await getPostgresPool().query(
-      `SELECT * FROM public.publications
-       WHERE slug NOT IN (
-         'deploiement-resilience-iot-foret-equatoriale-gabon',
-         'cybersecurite-souveraine-si-administrations-publiques',
-         'optimisation-routage-fibre-ftth-libreville',
-         'apprentissage-automatique-langues-nationales-gabon'
-       )
-       ORDER BY year DESC, publication_date DESC`,
-    );
-    items = rows.map((row) => normalizeRow(row as Record<string, unknown>));
+    items = await getCachedPublications();
   } catch (error) {
     console.error('Erreur PostgreSQL lors du chargement des publications:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json(
@@ -163,6 +172,7 @@ async function siteAuditedPOST(request: NextRequest) {
         row.journal_or_conference, row.doi_or_url, row.pdf_url, JSON.stringify(row.attachments),
       ],
     );
+    revalidateTag('publications');
     return NextResponse.json({ data: normalizeRow(rows[0] as Record<string, unknown>) }, { status: 201 });
   } catch (error) {
     console.error('Erreur PostgreSQL lors de la création d’une publication:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
@@ -224,6 +234,7 @@ async function siteAuditedPATCH(request: NextRequest) {
       values,
     );
     if (!rows[0]) return NextResponse.json({ error: 'Publication introuvable.' }, { status: 404 });
+    revalidateTag('publications');
     return NextResponse.json({ data: normalizeRow(rows[0] as Record<string, unknown>) });
   } catch (error) {
     console.error('Erreur PostgreSQL lors de la mise à jour d’une publication:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
@@ -250,6 +261,7 @@ async function siteAuditedDELETE(request: NextRequest) {
       [id],
     );
     if (!rowCount) return NextResponse.json({ error: 'Publication introuvable.' }, { status: 404 });
+    revalidateTag('publications');
     return NextResponse.json({ success: true, id });
   } catch (error) {
     console.error('Erreur PostgreSQL lors de la suppression d’une publication:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');

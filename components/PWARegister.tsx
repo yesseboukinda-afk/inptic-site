@@ -10,26 +10,6 @@ export default function PWARegister() {
 
     const register = async () => {
       try {
-        const registrations =
-          await navigator.serviceWorker.getRegistrations();
-
-        for (const registration of registrations) {
-          await registration.unregister();
-        }
-
-        const cacheNames =
-          await caches.keys();
-
-        await Promise.all(
-          cacheNames
-            .filter((name) =>
-              name.startsWith("inptic-pwa-")
-            )
-            .map((name) =>
-              caches.delete(name)
-            )
-        );
-
         const registration =
           await navigator.serviceWorker.register(
             "/sw.js",

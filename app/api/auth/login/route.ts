@@ -2,6 +2,7 @@ import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { createAuthSession, serializeAuthUser, verifyPassword } from '@/lib/postgres-auth';
+import { isAlumniRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 
@@ -27,6 +28,9 @@ async function siteAuditedPOST(request: NextRequest) {
   const row = result.rows[0];
   if (!row || !(await verifyPassword(password, row.password_hash))) {
     return NextResponse.json({ error: 'Adresse e-mail ou mot de passe invalide.' }, { status: 401 });
+  }
+  if (isAlumniRole(row.role)) {
+    return NextResponse.json({ error: 'Connectez-vous depuis la page Alumni.' }, { status: 403 });
   }
   if (!row.email_verified_at) {
     await getPostgresPool().query(

@@ -1,4 +1,4 @@
-const CACHE_NAME = "inptic-pwa-v5";
+const CACHE_NAME = "inptic-pwa-v6";
 
 const STATIC_ASSETS = [
   "/",
@@ -71,6 +71,22 @@ self.addEventListener("fetch", (event) => {
       url.pathname.startsWith(path)
     )
   ) {
+    return;
+  }
+
+  if (/^\/(banniere|institut|formations)\//.test(url.pathname)) {
+    event.respondWith(
+      fetch(request, { cache: "no-cache" })
+        .then(async (response) => {
+          if (response.ok && response.type !== "opaque") {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(request, response.clone());
+          }
+          return response;
+        })
+        .catch(async () => (await caches.match(request)) || Response.error())
+    );
+
     return;
   }
 

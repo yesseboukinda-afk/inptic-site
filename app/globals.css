@@ -27,6 +27,11 @@
   border-radius: 50% !important;
 }
 
+.hero-quick-action-button,
+.hero-quick-action-logo {
+  border-radius: 50% !important;
+}
+
 @keyframes home-announcement-enter {
   from {
     opacity: 0;

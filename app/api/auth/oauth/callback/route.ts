@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { createAuthSession, getAuthSiteUrl } from '@/lib/postgres-auth';
+import { isAlumniRole, isSuperAdminRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 
@@ -14,29 +15,47 @@ async function siteAuditedGET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   const returnedState = request.nextUrl.searchParams.get('state') || '';
   const storedState = request.cookies.get('inptic_oauth_state')?.value || '';
-  const [provider, state] = storedState.split(':', 2);
+  const [provider, state, storedAudience] = storedState.split(':', 3);
+  const audience = storedAudience || 'candidate';
 
-  if (callbackError || !code || provider !== 'google' || !state || !safeEqual(state, returnedState)) {
-    return redirectWithError(siteUrl, 'oauth-failed');
+  if (
+    callbackError || !code || provider !== 'google' || !state ||
+    (audience !== 'candidate' && audience !== 'alumni') ||
+    !safeEqual(state, returnedState)
+  ) {
+    return redirectWithError(siteUrl, 'oauth-failed', audience);
   }
 
   try {
     const identity = await fetchIdentity(provider, code, request);
-    if (!identity.email) return redirectWithError(siteUrl, 'oauth-email-required');
+    if (!identity.email) return redirectWithError(siteUrl, 'oauth-email-required', audience);
 
+    const role = audience === 'alumni' ? 'alumni' : 'etudiant';
+    const metadata = JSON.stringify({
+      name: identity.name,
+      full_name: identity.name,
+      avatar_url: identity.picture,
+    });
     const result = await getPostgresPool().query(
       `INSERT INTO public.app_users (email, role, user_metadata, email_verified_at, must_reset_password)
-       VALUES ($1, 'etudiant', $2::jsonb, NOW(), FALSE)
+       VALUES ($1, $2, $3::jsonb, NOW(), FALSE)
        ON CONFLICT (email) DO UPDATE
          SET user_metadata = public.app_users.user_metadata || EXCLUDED.user_metadata,
              email_verified_at = COALESCE(public.app_users.email_verified_at, NOW()),
              updated_at = NOW()
+       WHERE $4 = 'candidate'
+          OR public.app_users.role IN ('alumni', 'super_admin')
        RETURNING id, email, role, user_metadata`,
-      [identity.email, JSON.stringify({ name: identity.name, full_name: identity.name, avatar_url: identity.picture })],
+      [identity.email, role, metadata, audience],
     );
+    const user = result.rows[0] as { id: string; role: string } | undefined;
+    if (!user || (audience === 'alumni' && !isAlumniRole(user.role) && !isSuperAdminRole(user.role))) {
+      return redirectWithError(siteUrl, 'account-not-alumni', audience);
+    }
 
-    const response = NextResponse.redirect(new URL('/candidat?oauth=success', siteUrl));
-    await createAuthSession(result.rows[0].id, response);
+    const destination = audience === 'alumni' ? '/alumni?oauth=success' : '/candidat?oauth=success';
+    const response = NextResponse.redirect(new URL(destination, siteUrl));
+    await createAuthSession(user.id, response);
     response.cookies.set('inptic_oauth_state', '', {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -46,7 +65,7 @@ async function siteAuditedGET(request: NextRequest) {
     });
     return response;
   } catch {
-    return redirectWithError(siteUrl, 'oauth-failed');
+    return redirectWithError(siteUrl, 'oauth-failed', audience);
   }
 }
 
@@ -122,8 +141,8 @@ function safeEqual(first: string, second: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function redirectWithError(siteUrl: string, code: string) {
-  const url = new URL('/candidat', siteUrl);
+function redirectWithError(siteUrl: string, code: string, audience = 'candidate') {
+  const url = new URL(audience === 'alumni' ? '/alumni' : '/candidat', siteUrl);
   url.searchParams.set('authError', code);
   const response = NextResponse.redirect(url);
   response.cookies.set('inptic_oauth_state', '', {

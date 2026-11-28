@@ -13,6 +13,7 @@ type Props = {
   className: string;
   children: ReactNode;
   'aria-label'?: string;
+  onDownloadComplete?: () => void;
 };
 
 function responseFilename(disposition: string | null, fallback: string) {
@@ -27,6 +28,7 @@ export default function LibraryDownloadButton({
   className,
   children,
   'aria-label': ariaLabel,
+  onDownloadComplete,
 }: Props) {
   const controllerRef = useRef<AbortController | null>(null);
   const successTimerRef = useRef<number | null>(null);
@@ -69,6 +71,7 @@ export default function LibraryDownloadButton({
       anchor.click();
       anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      onDownloadComplete?.();
       setDownloadSuccess(true);
       successTimerRef.current = window.setTimeout(() => {
         setDownloadSuccess(false);

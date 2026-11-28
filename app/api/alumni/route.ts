@@ -2,7 +2,7 @@ import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { getPostgresPool } from '@/lib/postgres';
-import { isSuperAdminRole } from '@/lib/roles';
+import { isAlumniRole, isSuperAdminRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -124,6 +124,9 @@ async function siteAuditedPOST(request: NextRequest) {
   if (!user) {
     return unavailable('Connectez-vous avec une adresse e-mail vérifiée pour créer votre profil Alumni.', 401);
   }
+  if (!isAlumniRole(user.role) && !isSuperAdminRole(user.role)) {
+    return unavailable('La création d’un profil partagé nécessite un compte Alumni.', 403);
+  }
 
   let body: unknown;
   try {
@@ -138,6 +141,7 @@ async function siteAuditedPOST(request: NextRequest) {
   }
 
   try {
+    const ownerUserId = isSuperAdminRole(user.role) ? null : user.id;
     const { rows } = await getPostgresPool().query<AlumniRow>(
       `INSERT INTO public.alumni
          (nom, prenom, filiere, poste, entreprise, promotion, commentaire, photo_url, owner_user_id)
@@ -153,7 +157,7 @@ async function siteAuditedPOST(request: NextRequest) {
         input.promotion,
         input.commentaire,
         input.photo,
-        user.id,
+        ownerUserId,
       ],
     );
     return NextResponse.json({
@@ -194,25 +198,39 @@ async function siteAuditedPUT(request: NextRequest) {
   }
 
   try {
-    const { rows } = await getPostgresPool().query<AlumniRow>(
-      `UPDATE public.alumni
-       SET nom = $1, prenom = $2, filiere = $3, poste = $4,
-           entreprise = $5, promotion = $6, commentaire = $7, photo_url = $8
-       WHERE owner_user_id = $9
-       RETURNING id, nom, prenom, filiere, poste, entreprise, promotion,
-                 commentaire, photo_url, owner_user_id, created_at`,
-      [
-        input.nom,
-        input.prenom,
-        input.filiere,
-        input.poste,
-        input.entreprise,
-        input.promotion,
-        input.commentaire,
-        input.photo,
-        user.id,
-      ],
-    );
+    const profileId = body && typeof body === 'object' && 'id' in body && typeof body.id === 'string'
+      ? body.id
+      : '';
+    const values = [
+      input.nom,
+      input.prenom,
+      input.filiere,
+      input.poste,
+      input.entreprise,
+      input.promotion,
+      input.commentaire,
+      input.photo,
+    ];
+
+    const { rows } = isSuperAdminRole(user.role) && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(profileId)
+      ? await getPostgresPool().query<AlumniRow>(
+        `UPDATE public.alumni
+         SET nom = $1, prenom = $2, filiere = $3, poste = $4,
+             entreprise = $5, promotion = $6, commentaire = $7, photo_url = $8
+         WHERE id = $9
+         RETURNING id, nom, prenom, filiere, poste, entreprise, promotion,
+                   commentaire, photo_url, owner_user_id, created_at`,
+        [...values, profileId],
+      )
+      : await getPostgresPool().query<AlumniRow>(
+        `UPDATE public.alumni
+         SET nom = $1, prenom = $2, filiere = $3, poste = $4,
+             entreprise = $5, promotion = $6, commentaire = $7, photo_url = $8
+         WHERE owner_user_id = $9
+         RETURNING id, nom, prenom, filiere, poste, entreprise, promotion,
+                   commentaire, photo_url, owner_user_id, created_at`,
+        [...values, user.id],
+      );
     if (!rows[0]) {
       return unavailable('Aucun profil Alumni associé à ce compte.', 404);
     }
@@ -237,9 +255,6 @@ async function siteAuditedDELETE(request: NextRequest) {
   if (!user) {
     return unavailable('Session requise.', 401);
   }
-  if (!isSuperAdminRole(user.role)) {
-    return unavailable('La suppression des profils Alumni est réservée au superadmin.', 403);
-  }
 
   let body: unknown;
   try {
@@ -256,10 +271,15 @@ async function siteAuditedDELETE(request: NextRequest) {
   }
 
   try {
-    const result = await getPostgresPool().query(
-      'DELETE FROM public.alumni WHERE id = $1 RETURNING id',
-      [id],
-    );
+    const result = isSuperAdminRole(user.role)
+      ? await getPostgresPool().query(
+        'DELETE FROM public.alumni WHERE id = $1 RETURNING id',
+        [id],
+      )
+      : await getPostgresPool().query(
+        'DELETE FROM public.alumni WHERE id = $1 AND owner_user_id = $2 RETURNING id',
+        [id, user.id],
+      );
     if (!result.rowCount) {
       return unavailable('Profil Alumni introuvable.', 404);
     }

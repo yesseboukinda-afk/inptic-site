@@ -5,17 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { translateAuthError } from '@/lib/authMessages';
-import { getRolePath, getStaffRole, isDirectorRole, isRHRole, isSuperAdminRole, normalizeRole } from '@/lib/roles';
+import { getRolePath, getStaffRole, isAlumniRole, isDirectorRole, isRHRole, isSuperAdminRole, normalizeRole } from '@/lib/roles';
 import { useTranslation } from 'react-i18next';
 import { getCandidateJourneyPath } from '@/lib/admissionsWorkflow';
 import StatusAnimation from '@/components/StatusAnimation';
 import useDarkTheme from '@/components/useDarkTheme';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 
 const generateDossierNumber = () => `INPTIC-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
-
-const socialProviders = [
-  { provider: 'google', name: 'Google', icon: '/connexion/google_icon.svg' },
-] as const;
 
 const addNotification = (
   notifications: Array<{ id: string; message: string; type: string; createdAt: string }> | undefined,
@@ -136,33 +133,6 @@ const buildAuthProfile = (user: any, fallbackName = 'Étudiant') => {
   };
 };
 
-function SocialAuthButtons({ onClick, t }: { onClick: (provider: (typeof socialProviders)[number]['provider']) => void; t: (key: string, options?: Record<string, string>) => string }) {
-  return (
-    <div className="mt-6">
-      <div className="mb-3 flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.2em] text-slate-400">
-        <span className="h-px flex-1 bg-slate-200" />
-        <span>{t('candidate.or')}</span>
-        <span className="h-px flex-1 bg-slate-200" />
-      </div>
-
-      <div className="flex justify-center">
-        {socialProviders.map(({ provider, name, icon }) => (
-          <button
-            key={provider}
-            type="button"
-            onClick={() => onClick(provider)}
-            className="flex appearance-none items-center justify-center rounded-xl border-0 bg-transparent p-2 text-slate-700 shadow-none transition duration-200 hover:scale-110 hover:bg-transparent hover:text-blue-700 focus:outline-none focus:ring-0 focus-visible:outline-none"
-            aria-label={t('candidate.socialLogin', { provider: name })}
-            title={t('candidate.socialLogin', { provider: name })}
-          >
-            <img src={icon} alt={name} className="h-7 w-7" />
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 export default function Candidat() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -197,15 +167,14 @@ export default function Candidat() {
     }, 2000);
   };
 
-  const handleSocialAuth = async (provider: (typeof socialProviders)[number]['provider']) => {
-    const providerName = socialProviders.find((item) => item.provider === provider)?.name ?? provider;
+  const handleSocialAuth = async () => {
     try {
-      const { error } = await authClient.auth.signInWithOAuth({ provider });
+      const { error } = await authClient.auth.signInWithOAuth({ provider: 'google' });
       if (error) {
-        setMsg(error.message || `La connexion avec ${providerName} a échoué.`);
+        setMsg(error.message || 'La connexion avec Google a échoué.');
       }
     } catch (error) {
-      setMsg(error instanceof Error ? error.message : `La connexion avec ${providerName} a échoué.`);
+      setMsg(error instanceof Error ? error.message : 'La connexion avec Google a échoué.');
     }
   };
 
@@ -253,6 +222,8 @@ export default function Candidat() {
           profile.email,
           user?.user_metadata?.service ?? user?.user_metadata?.department,
         ), 'replace', animate);
+      } else if (isAlumniRole(role)) {
+        navigateAfterLogin('/alumni', 'replace', animate);
       } else {
         persistLocalProfile(profile);
         navigateAfterLogin(getCandidateDestination(profile), 'replace', animate);
@@ -401,6 +372,13 @@ export default function Candidat() {
           profile.email,
           user?.user_metadata?.service ?? user?.user_metadata?.department,
         ), 'push', true);
+        return;
+      }
+
+      if (isAlumniRole(normalizedRole)) {
+        localStorage.removeItem('inptic_user');
+        window.dispatchEvent(new Event('auth-state-changed'));
+        navigateAfterLogin('/alumni', 'push', true);
         return;
       }
 
@@ -664,7 +642,11 @@ export default function Candidat() {
                 <span className="btn-label">{t('candidate.loginButton')}</span>
               </button>
 
-              <SocialAuthButtons onClick={handleSocialAuth} t={t} />
+              <GoogleAuthButton
+                onClick={handleSocialAuth}
+                separatorLabel={t('candidate.or')}
+                ariaLabel={t('candidate.socialLogin', { provider: 'Google' })}
+              />
 
               <button
                 type="button"
@@ -757,7 +739,11 @@ export default function Candidat() {
                 <span className="btn-label">{t('candidate.joinExam')}</span>
               </button>
 
-              <SocialAuthButtons onClick={handleSocialAuth} t={t} />
+              <GoogleAuthButton
+                onClick={handleSocialAuth}
+                separatorLabel={t('candidate.or')}
+                ariaLabel={t('candidate.socialLogin', { provider: 'Google' })}
+              />
             </form>
           )}
 

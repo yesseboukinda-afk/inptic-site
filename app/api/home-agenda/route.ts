@@ -1,5 +1,6 @@
 import { withSiteAudit } from '@/lib/site-audit';
 import { NextRequest, NextResponse } from 'next/server';
+import { revalidateTag, unstable_cache } from 'next/cache';
 import { canAccessStaffService } from '@/lib/roles';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { getPostgresPool } from '@/lib/postgres';
@@ -9,6 +10,17 @@ export const runtime = 'nodejs';
 const EVENT_IDS = ['openDay', 'companiesForum', 'aiConference'] as const;
 type AgendaEventId = (typeof EVENT_IDS)[number];
 type AgendaEvent = { id: AgendaEventId; date: string; title: string };
+
+const getCachedAgendaEvents = unstable_cache(
+  async (): Promise<{ events: unknown }> => {
+    const { rows } = await getPostgresPool().query<{ events: unknown }>(
+      "SELECT events FROM public.homepage_agenda WHERE id = 'homepage' LIMIT 1",
+    );
+    return { events: rows[0]?.events ?? null };
+  },
+  ['homepage-agenda-v1'],
+  { revalidate: 60, tags: ['homepage-agenda'] },
+);
 
 function postgresErrorCode(error: unknown) {
   if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
@@ -62,10 +74,7 @@ async function authorizeCommunication(request: NextRequest) {
 
 export async function GET() {
   try {
-    const { rows } = await getPostgresPool().query<{ events: unknown }>(
-      "SELECT events FROM public.homepage_agenda WHERE id = 'homepage' LIMIT 1",
-    );
-    const events = rows[0]?.events;
+    const { events } = await getCachedAgendaEvents();
 
     if (events !== undefined && !isAgendaEvents(events)) {
       console.error('[Homepage agenda GET] Invalid events data stored in PostgreSQL.');
@@ -126,6 +135,7 @@ async function siteAuditedPUT(request: NextRequest) {
        RETURNING events`,
       [JSON.stringify(body.events), authorization.user.id],
     );
+    revalidateTag('homepage-agenda');
 
     return NextResponse.json(
       { events: rows[0].events },

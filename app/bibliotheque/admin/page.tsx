@@ -17,7 +17,10 @@ type AdminBook = {
   edition: string;
   pageCount: number;
   downloadCount: number;
+  filePath: string | null;
   legacyFileName: string | null;
+  coverPath: string | null;
+  legacyCoverName: string | null;
 };
 
 type Stats = {
@@ -25,6 +28,48 @@ type Stats = {
   users: number;
   downloads: number;
 };
+
+async function generateFirstPageCover(pdfFile: File): Promise<File> {
+  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist');
+  GlobalWorkerOptions.workerSrc = new URL(
+    'pdfjs-dist/build/pdf.worker.min.mjs',
+    import.meta.url,
+  ).toString();
+
+  const loadingTask = getDocument({ data: new Uint8Array(await pdfFile.arrayBuffer()) });
+  const canvas = document.createElement('canvas');
+
+  try {
+    const pdf = await loadingTask.promise;
+    const page = await pdf.getPage(1);
+    const pageViewport = page.getViewport({ scale: 1 });
+    const scale = Math.min(1, 1200 / pageViewport.width, 1800 / pageViewport.height);
+    const viewport = page.getViewport({ scale });
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Impossible de préparer la couverture du PDF.');
+
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: context, viewport }).promise;
+
+    const cover = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('Impossible de convertir la première page en couverture.'));
+      }, 'image/jpeg', 0.82);
+    });
+    if (cover.size > 5 * 1024 * 1024) {
+      throw new Error('La couverture générée dépasse 5 Mo. Ajoutez une image de couverture plus légère.');
+    }
+
+    const baseName = pdfFile.name.replace(/\.pdf$/i, '').slice(0, 100) || 'livre';
+    return new File([cover], `${baseName}-couverture.jpg`, { type: 'image/jpeg' });
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
+    await loadingTask.destroy();
+  }
+}
 
 export default function LibraryAdminPage() {
   const [authorized, setAuthorized] = useState(false);
@@ -37,6 +82,7 @@ export default function LibraryAdminPage() {
   const [busy, setBusy] = useState(true);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [generatingCovers, setGeneratingCovers] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
@@ -87,7 +133,14 @@ export default function LibraryAdminPage() {
     setError('');
     setNotice('');
     try {
-      const response = await fetch('/api/library/books', { method: 'POST', body: new FormData(form) });
+      const formData = new FormData(form);
+      const pdf = formData.get('file');
+      const cover = formData.get('cover');
+      if (pdf instanceof File && pdf.size > 0 && (!(cover instanceof File) || cover.size === 0)) {
+        setNotice('Génération de la couverture depuis la première page du PDF…');
+        formData.set('cover', await generateFirstPageCover(pdf));
+      }
+      const response = await fetch('/api/library/books', { method: 'POST', body: formData });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Impossible de publier cet ouvrage.');
       form.reset();
@@ -125,8 +178,15 @@ export default function LibraryAdminPage() {
     const formData = new FormData(event.currentTarget);
     setSaving(true);
     setError('');
+    setNotice('');
     try {
       formData.set('id', book.id);
+      const pdf = formData.get('file');
+      const cover = formData.get('cover');
+      if (pdf instanceof File && pdf.size > 0 && (!(cover instanceof File) || cover.size === 0)) {
+        setNotice('Génération de la couverture depuis la première page du nouveau PDF…');
+        formData.set('cover', await generateFirstPageCover(pdf));
+      }
       const response = await fetch('/api/library/books', { method: 'PATCH', body: formData });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Impossible de modifier cet ouvrage.');
@@ -136,6 +196,140 @@ export default function LibraryAdminPage() {
       setError(editError instanceof Error ? editError.message : 'Impossible de modifier cet ouvrage.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const generateMissingCovers = async () => {
+    setGeneratingCovers(true);
+    setError('');
+    setNotice('');
+    let generated = 0;
+    let alreadyCovered = 0;
+    let missingCount = 0;
+    let withoutPdf = 0;
+    let failedCount = 0;
+    let cleanupWarningCount = 0;
+    const failures: string[] = [];
+    const cleanupWarnings: string[] = [];
+
+    try {
+      let page = 1;
+      let pageCount = 1;
+      while (page <= pageCount) {
+        const params = new URLSearchParams({
+          admin: '1',
+          limit: '48',
+          page: String(page),
+          sort: 'date',
+        });
+        const response = await fetch(`/api/library/books?${params}`, { cache: 'no-store' });
+        const data = await response.json().catch(() => ({})) as {
+          books?: AdminBook[];
+          pageCount?: number;
+          error?: string;
+        };
+        if (!response.ok) throw new Error(data.error || 'Impossible de charger les ouvrages.');
+        if (
+          !Array.isArray(data.books) ||
+          typeof data.pageCount !== 'number' ||
+          !Number.isInteger(data.pageCount) ||
+          data.pageCount < 1
+        ) {
+          throw new Error('La liste des ouvrages reçue est invalide.');
+        }
+        pageCount = data.pageCount;
+
+        for (const book of data.books) {
+          if (book.coverPath || book.legacyCoverName) continue;
+          missingCount += 1;
+          if (!book.filePath && !book.legacyFileName) {
+            withoutPdf += 1;
+            continue;
+          }
+
+          setNotice(`Génération de la couverture : ${book.title}…`);
+          try {
+            const pdfResponse = await fetch(`/api/library/file?id=${encodeURIComponent(book.id)}`, { cache: 'no-store' });
+            if (!pdfResponse.ok) throw new Error(`PDF indisponible (${pdfResponse.status}).`);
+            const contentLength = Number(pdfResponse.headers.get('content-length'));
+            if (Number.isFinite(contentLength) && contentLength > 50 * 1024 * 1024) {
+              throw new Error('Le PDF dépasse la limite de 50 Mo.');
+            }
+            const pdfBlob = await pdfResponse.blob();
+            if (pdfBlob.size > 50 * 1024 * 1024) throw new Error('Le PDF dépasse la limite de 50 Mo.');
+            if (!pdfBlob.size || (pdfBlob.type && pdfBlob.type !== 'application/pdf')) {
+              throw new Error('Le fichier reçu n’est pas un PDF valide.');
+            }
+            const pdfFile = new File(
+              [pdfBlob],
+              book.legacyFileName || `${book.id}.pdf`,
+              { type: 'application/pdf' },
+            );
+            const coverFile = await generateFirstPageCover(pdfFile);
+            const formData = new FormData();
+            formData.set('id', book.id);
+            formData.set('title', book.title);
+            formData.set('author', book.author);
+            formData.set('description', book.description);
+            formData.set('category', book.category);
+            formData.set('language', book.language);
+            formData.set('edition', book.edition);
+            formData.set('pageCount', String(book.pageCount));
+            formData.set('cover', coverFile);
+            formData.set('onlyIfCoverMissing', 'true');
+
+            const updateResponse = await fetch('/api/library/books', { method: 'PATCH', body: formData });
+            const updateData = await updateResponse.json().catch(() => ({})) as {
+              error?: string;
+              skipped?: boolean;
+              warning?: string;
+            };
+            if (!updateResponse.ok) {
+              throw new Error(updateData.error || `Impossible d’enregistrer la couverture (${updateResponse.status}).`);
+            }
+            if (updateData.skipped) {
+              alreadyCovered += 1;
+              if (typeof updateData.warning === 'string') {
+                cleanupWarningCount += 1;
+                if (cleanupWarnings.length < 3) cleanupWarnings.push(`${book.title} : ${updateData.warning}`);
+              }
+              continue;
+            }
+            generated += 1;
+          } catch (bookError) {
+            failedCount += 1;
+            if (failures.length < 3) {
+              failures.push(`${book.title} : ${bookError instanceof Error ? bookError.message : 'échec inconnu'}`);
+            }
+          }
+        }
+        page += 1;
+      }
+
+      setNotice(generated
+        ? `${generated} couverture(s) manquante(s) générée(s).`
+        : alreadyCovered
+          ? `${alreadyCovered} couverture(s) déjà présente(s) au moment de l’enregistrement.`
+          : missingCount
+            ? 'Aucune couverture manquante n’a pu être générée.'
+            : 'Toutes les couvertures sont déjà présentes.');
+      if (failedCount || withoutPdf || cleanupWarningCount) {
+        const counts = [
+          failedCount ? `${failedCount} échec(s)` : '',
+          withoutPdf ? `${withoutPdf} ouvrage(s) sans PDF` : '',
+          cleanupWarningCount ? `${cleanupWarningCount} nettoyage(s) incomplet(s)` : '',
+        ].filter(Boolean);
+        const details = [...failures, ...cleanupWarnings].slice(0, 3).join(' ; ');
+        setError(`${counts.join(', ')}.${details ? ` Détails : ${details}` : ''}`);
+      }
+    } catch (generationError) {
+      const message = generationError instanceof Error
+        ? generationError.message
+        : 'Impossible de générer les couvertures manquantes.';
+      setNotice(generated ? `${generated} couverture(s) enregistrée(s) avant l’interruption.` : '');
+      setError(message);
+    } finally {
+      setGeneratingCovers(false);
     }
   };
 
@@ -253,7 +447,7 @@ export default function LibraryAdminPage() {
             Synchronisez les ouvrages déjà présents dans le dépôt et leurs métadonnées. Ils seront ajoutés à la liste ci-dessous,
             où vous pourrez modifier leurs informations ou remplacer et supprimer leurs PDF.
           </p>
-          <button type="button" onClick={() => void importSourceBooks()} disabled={importing || saving} className="mt-4 inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">
+          <button type="button" onClick={() => void importSourceBooks()} disabled={importing || saving || generatingCovers} className="mt-4 inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">
             {importing ? <LoaderCircle size={16} className="animate-spin" /> : <FileSpreadsheet size={16} aria-hidden="true" />}
             Synchroniser les fichiers source
           </button>
@@ -265,11 +459,24 @@ export default function LibraryAdminPage() {
             <label className="block text-sm font-semibold">Fichier CSV (1 Mo maximum)
               <input name="file" type="file" accept=".csv,text/csv" required className="mt-2 block w-full text-sm font-normal" />
             </label>
-            <button type="submit" disabled={importing || saving} className="inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">
+            <button type="submit" disabled={importing || saving || generatingCovers} className="inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">
               {importing ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} aria-hidden="true" />}
               {importing ? 'Import en cours…' : 'Importer le CSV'}
             </button>
           </form>
+          <h3 className="mt-6 border-t border-cyan-200 pt-5 text-lg font-bold">Couvertures des livres existants</h3>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-700">
+            Générez une couverture depuis la première page de chaque PDF qui n’a pas encore d’image. Les couvertures personnalisées sont conservées.
+          </p>
+          <button
+            type="button"
+            onClick={() => void generateMissingCovers()}
+            disabled={generatingCovers || importing || saving || busy}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50"
+          >
+            {generatingCovers ? <LoaderCircle size={16} className="animate-spin" /> : <BookOpen size={16} aria-hidden="true" />}
+            {generatingCovers ? 'Génération en cours…' : 'Générer les couvertures manquantes'}
+          </button>
         </section>
 
         <section className="border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
@@ -283,8 +490,8 @@ export default function LibraryAdminPage() {
             <label className="text-sm font-semibold">Nombre de pages<input name="pageCount" type="number" min="0" max="100000" defaultValue="0" className="mt-1 min-h-11 w-full border border-slate-300 px-3 font-normal" /></label>
             <label className="text-sm font-semibold sm:col-span-2 lg:col-span-3">Description<textarea name="description" rows={3} maxLength={12000} className="mt-1 w-full border border-slate-300 px-3 py-2 font-normal" /></label>
             <label className="text-sm font-semibold">PDF (50 Mo maximum) *<input name="file" type="file" accept="application/pdf,.pdf" required className="mt-2 block w-full text-sm font-normal" /></label>
-            <label className="text-sm font-semibold">Couverture facultative<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm font-normal" /></label>
-            <div className="flex items-end"><button type="submit" disabled={saving} className="inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} aria-hidden="true" />} Publier dans le catalogue</button></div>
+            <label className="text-sm font-semibold">Couverture personnalisée (facultative)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-2 block w-full text-sm font-normal" /><span className="mt-1 block text-xs font-normal text-slate-500">Sans image, la première page du PDF sera utilisée automatiquement.</span></label>
+            <div className="flex items-end"><button type="submit" disabled={saving || generatingCovers} className="inline-flex min-h-11 items-center gap-2 bg-cyan-800 px-5 font-bold text-white hover:bg-cyan-900 disabled:opacity-50">{saving ? <LoaderCircle size={16} className="animate-spin" /> : <Upload size={16} aria-hidden="true" />} Publier dans le catalogue</button></div>
           </form>
         </section>
 
@@ -300,7 +507,7 @@ export default function LibraryAdminPage() {
                   <input type="checkbox" checked={books.length > 0 && books.every((book) => selectedIds.includes(book.id))} onChange={togglePageSelection} />
                   Sélectionner cette page
                 </label>
-                <button type="button" disabled={!selectedIds.length || saving} onClick={() => void deleteSelectedBooks()} className="inline-flex min-h-10 items-center gap-2 border border-red-200 px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40">
+                <button type="button" disabled={!selectedIds.length || saving || generatingCovers} onClick={() => void deleteSelectedBooks()} className="inline-flex min-h-10 items-center gap-2 border border-red-200 px-3 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-40">
                   <Trash2 size={15} aria-hidden="true" /> Supprimer la sélection ({selectedIds.length})
                 </button>
               </div>
@@ -319,11 +526,11 @@ export default function LibraryAdminPage() {
                     <label className="text-xs font-semibold">Édition<input name="edition" defaultValue={book.edition} maxLength={120} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold">Pages<input name="pageCount" type="number" min="0" max="100000" defaultValue={book.pageCount} className="mt-1 min-h-10 w-full border border-slate-300 px-2 text-sm font-normal" /></label>
                     <label className="text-xs font-semibold sm:col-span-2 lg:col-span-3">Description<textarea name="description" rows={2} defaultValue={book.description} maxLength={12000} className="mt-1 w-full border border-slate-300 px-2 py-2 text-sm font-normal" /></label>
-                    <label className="text-xs font-semibold">Remplacer le PDF (50 Mo max)<input name="file" type="file" accept="application/pdf,.pdf" className="mt-1 block w-full text-sm font-normal" /></label>
+                    <label className="text-xs font-semibold">Remplacer le PDF (50 Mo max)<input name="file" type="file" accept="application/pdf,.pdf" className="mt-1 block w-full text-sm font-normal" /><span className="mt-1 block font-normal text-slate-500">Sans nouvelle couverture personnalisée, la première page du PDF remplacera automatiquement la couverture.</span></label>
                     <label className="text-xs font-semibold">Remplacer la couverture (JPG, PNG ou WebP, 5 Mo max)<input name="cover" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm font-normal" /></label>
                     <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-3">
-                      <button type="submit" disabled={saving} className="min-h-10 bg-cyan-800 px-4 text-sm font-bold text-white disabled:opacity-50">Enregistrer</button>
-                      <button type="button" onClick={() => void deleteBook(book)} className="inline-flex min-h-10 items-center gap-2 border border-red-200 px-4 text-sm font-bold text-red-700 hover:bg-red-50"><Trash2 size={15} aria-hidden="true" /> Supprimer</button>
+                      <button type="submit" disabled={saving || generatingCovers} className="min-h-10 bg-cyan-800 px-4 text-sm font-bold text-white disabled:opacity-50">Enregistrer</button>
+                      <button type="button" disabled={saving || generatingCovers} onClick={() => void deleteBook(book)} className="inline-flex min-h-10 items-center gap-2 border border-red-200 px-4 text-sm font-bold text-red-700 hover:bg-red-50 disabled:opacity-50"><Trash2 size={15} aria-hidden="true" /> Supprimer</button>
                     </div>
                   </form>
                 </details>
