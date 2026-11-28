@@ -58,11 +58,11 @@ export default function LibraryPdfViewer({
     lastDirectionRef.current = 1;
     setPageTransition(null);
 
-    void import('pdfjs-dist')
+    void import('pdfjs-dist/legacy/build/pdf.mjs')
       .then(({ getDocument, GlobalWorkerOptions }) => {
         if (!active) return;
         GlobalWorkerOptions.workerSrc = new URL(
-          'pdfjs-dist/build/pdf.worker.min.mjs',
+          'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
           import.meta.url,
         ).toString();
         loadingTask = getDocument({ url: src, withCredentials: true });
