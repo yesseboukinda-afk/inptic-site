@@ -2,7 +2,7 @@
 
 import { FormEvent, PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RotateCcw, Search } from 'lucide-react';
+import { LogOut, RotateCcw, Search } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { isAlumniRole, isSuperAdminRole } from '@/lib/roles';
 import GoogleAuthButton from '@/components/GoogleAuthButton';
@@ -239,6 +239,22 @@ export default function Alumni() {
   const signOutOfOtherAccount = async () => {
     const { error } = await authClient.auth.signOut();
     if (error) setAuthError(error.message);
+  };
+
+  const signOutAlumni = async () => {
+    setAuthError('');
+    setAuthNotice('');
+    setAuthSubmitting(true);
+
+    const { error } = await authClient.auth.signOut();
+    setAuthSubmitting(false);
+
+    if (error) {
+      setAuthError(error.message);
+      return;
+    }
+
+    setAuthNotice('Vous êtes déconnecté. Votre profil reste publié dans l’annuaire.');
   };
 
   const visibleAlumni = useMemo(() => {
@@ -893,6 +909,20 @@ export default function Alumni() {
                     role="status"
                   >
                     Votre profil Alumni a bien été enregistré dans l’annuaire.
+                  </div>
+                )}
+
+                {!authLoading && authUser && (isAlumniRole(authUser.role) || alumni.some((person) => person.isOwner)) && (
+                  <div className="mb-6 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void signOutAlumni()}
+                      disabled={authSubmitting}
+                      className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      <LogOut size={16} aria-hidden="true" />
+                      {authSubmitting ? 'Déconnexion…' : 'Se déconnecter'}
+                    </button>
                   </div>
                 )}
 
