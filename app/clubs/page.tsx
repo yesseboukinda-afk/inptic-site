@@ -22,13 +22,29 @@ type Application = {
 type ClubData = {
   mode: 'student' | 'manager';
   clubSlug: string | 'all';
+  isSuperAdmin?: boolean;
   applications: Application[];
 };
 
 type ClubMember = {
+  id: string;
   clubSlug: string;
   subclubSlug: string;
   name: string;
+};
+
+type ClubAdmin = {
+  id: string;
+  email: string;
+  name: string;
+  clubSlug: string;
+};
+
+type ClubAdminInvitation = {
+  id: string;
+  email: string;
+  clubSlug: string;
+  expiresAt: string;
 };
 
 type ClubLike = {
@@ -106,6 +122,12 @@ export default function ClubsPage() {
   const [deletingNewsPost, setDeletingNewsPost] = useState('');
   const [managerNewsClubSlug, setManagerNewsClubSlug] = useState<string>(CLUBS[0].slug);
   const [membersLoading, setMembersLoading] = useState(true);
+  const [clubAdmins, setClubAdmins] = useState<ClubAdmin[]>([]);
+  const [adminInvitations, setAdminInvitations] = useState<ClubAdminInvitation[]>([]);
+  const [adminsLoading, setAdminsLoading] = useState(false);
+  const [adminSaving, setAdminSaving] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminClubSlug, setAdminClubSlug] = useState<string>(CLUBS[0].slug);
   const [selectedClubSlug, setSelectedClubSlug] = useState<string | null>(null);
   const [selectedSubclubSlug, setSelectedSubclubSlug] = useState<string | null>(null);
   const [supportsViewTransitions, setSupportsViewTransitions] = useState(false);
@@ -154,6 +176,25 @@ export default function ClubsPage() {
   useEffect(() => {
     void refreshMembers();
   }, [refreshMembers]);
+
+  const refreshClubAdmins = useCallback(async () => {
+    setAdminsLoading(true);
+    try {
+      const response = await fetch('/api/clubs/admins', { cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Impossible de charger les administrateurs des clubs.');
+      setClubAdmins(Array.isArray(result.admins) ? result.admins : []);
+      setAdminInvitations(Array.isArray(result.invitations) ? result.invitations : []);
+    } catch (adminsError) {
+      setError(adminsError instanceof Error ? adminsError.message : 'Impossible de charger les administrateurs des clubs.');
+    } finally {
+      setAdminsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (data?.mode === 'manager' && data.isSuperAdmin) void refreshClubAdmins();
+  }, [data?.mode, data?.isSuperAdmin, refreshClubAdmins]);
 
   const refreshClubLikes = useCallback(async () => {
     setLikesLoading(true);
@@ -332,6 +373,50 @@ export default function ClubsPage() {
       setError(decisionError instanceof Error ? decisionError.message : 'Impossible de traiter la candidature.');
     } finally {
       setSaving('');
+    }
+  };
+
+  const removeMember = async (application: Application) => {
+    if (!window.confirm(`Retirer ${application.candidateName || application.candidateEmail} de ce club ?`)) return;
+    setSaving(application.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/clubs/applications', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: application.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Impossible de retirer ce membre.');
+      setMessage('Le membre a été retiré du club.');
+      await Promise.all([refresh(), refreshMembers()]);
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : 'Impossible de retirer ce membre.');
+    } finally {
+      setSaving('');
+    }
+  };
+
+  const manageClubAdmin = async (key: string, method: 'POST' | 'PATCH' | 'DELETE', body: object, successMessage: string) => {
+    setAdminSaving(key);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/clubs/admins', {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Impossible de modifier les administrateurs.');
+      setMessage(successMessage);
+      if (method === 'POST') setAdminEmail('');
+      await refreshClubAdmins();
+    } catch (adminError) {
+      setError(adminError instanceof Error ? adminError.message : 'Impossible de modifier les administrateurs.');
+    } finally {
+      setAdminSaving('');
     }
   };
 
@@ -542,6 +627,104 @@ export default function ClubsPage() {
               </label>
             )}
             {newsFeedClubSlug && clubNewsSection(newsFeedClubSlug, true)}
+            {data.isSuperAdmin && (
+              <section className="mt-8 border-t border-slate-200 pt-7" aria-labelledby="club-admins-heading">
+                <h3 id="club-admins-heading" className="text-xl font-bold text-slate-900">Administrateurs des clubs</h3>
+                <p className="mt-1 text-sm text-slate-600">Invitez un administrateur par e-mail ou modifiez l’attribution d’un administrateur existant.</p>
+                <form
+                  className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void manageClubAdmin('invite', 'POST', { email: adminEmail, clubSlug: adminClubSlug }, 'Invitation envoyée par e-mail.');
+                  }}
+                >
+                  <label className="text-sm font-semibold text-slate-700">
+                    Adresse e-mail
+                    <input
+                      type="email"
+                      required
+                      value={adminEmail}
+                      onChange={(event) => setAdminEmail(event.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                      placeholder="nom@exemple.com"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Club
+                    <select
+                      value={adminClubSlug}
+                      onChange={(event) => setAdminClubSlug(event.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                    >
+                      {CLUBS.map((club) => <option key={club.slug} value={club.slug}>{club.name}</option>)}
+                    </select>
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={Boolean(adminSaving)}
+                    className="self-end rounded-lg bg-blue-800 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-900 disabled:opacity-50"
+                  >
+                    {adminSaving === 'invite' ? 'Envoi…' : 'Inviter'}
+                  </button>
+                </form>
+
+                {adminsLoading ? (
+                  <div className="flex items-center gap-2 py-6 text-sm text-slate-500"><LoaderCircle size={17} className="animate-spin" /> Chargement…</div>
+                ) : (
+                  <div className="mt-5 space-y-3">
+                    <h4 className="font-bold text-slate-800">Administrateurs actifs</h4>
+                    {clubAdmins.length === 0 ? (
+                      <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Aucun administrateur de club attribué.</p>
+                    ) : clubAdmins.map((admin) => (
+                      <div key={admin.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-slate-800">{admin.name}</span>
+                          <span className="block text-sm text-slate-500">{admin.email}</span>
+                        </span>
+                        <select
+                          aria-label={`Club attribué à ${admin.email}`}
+                          value={admin.clubSlug}
+                          disabled={Boolean(adminSaving)}
+                          onChange={(event) => void manageClubAdmin(`club-${admin.id}`, 'PATCH', { userId: admin.id, clubSlug: event.target.value }, 'Attribution de l’administrateur modifiée.')}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        >
+                          {CLUBS.map((club) => <option key={club.slug} value={club.slug}>{club.name}</option>)}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => void manageClubAdmin(`remove-${admin.id}`, 'DELETE', { userId: admin.id }, 'Administrateur retiré du club.')}
+                          disabled={Boolean(adminSaving)}
+                          className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Retirer
+                        </button>
+                      </div>
+                    ))}
+                    <h4 className="pt-3 font-bold text-slate-800">Invitations en attente</h4>
+                    {adminInvitations.length === 0 ? (
+                      <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Aucune invitation en attente.</p>
+                    ) : adminInvitations.map((invitation) => (
+                      <div key={invitation.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-200 bg-amber-50/50 p-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold text-slate-800">{invitation.email}</span>
+                          <span className="block text-sm text-slate-500">
+                            {clubBySlug(invitation.clubSlug)?.name} · expire le {new Date(invitation.expiresAt).toLocaleDateString('fr-FR')}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void manageClubAdmin(`cancel-${invitation.id}`, 'DELETE', { invitationId: invitation.id }, 'Invitation annulée.')}
+                          disabled={Boolean(adminSaving)}
+                          className="rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                        >
+                          Annuler
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
             {loading ? (
               <div className="flex justify-center py-12"><LoaderCircle className="animate-spin text-blue-700" /></div>
             ) : visibleApplications.length === 0 ? (
@@ -576,6 +759,17 @@ export default function ClubsPage() {
                               {saving === application.id ? <LoaderCircle size={15} className="animate-spin" /> : <Check size={15} />} Accepter
                             </button>
                           </div>
+                        )}
+                        {application.status === 'accepted' && (
+                          <button
+                            type="button"
+                            onClick={() => void removeMember(application)}
+                            disabled={saving === application.id}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                          >
+                            {saving === application.id ? <LoaderCircle size={15} className="animate-spin" /> : <Trash2 size={15} />}
+                            Retirer le membre
+                          </button>
                         )}
                       </div>
                     </article>
