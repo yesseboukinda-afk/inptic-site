@@ -4,7 +4,7 @@ import { deleteStoredFile, getPublicStorageUrl, saveStoredFile } from '@/lib/loc
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { CLUBS, findClub } from '@/lib/clubs';
-import { isStandardAdminRole, isSuperAdminRole, normalizeStaffService } from '@/lib/roles';
+import { getClubManagerScope } from '@/lib/club-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,15 +16,6 @@ const IMAGE_TYPES = new Map([
   ['image/png', 'png'],
   ['image/webp', 'webp'],
 ]);
-
-function managerClub(user: Awaited<ReturnType<typeof getAuthenticatedUser>>) {
-  if (!user) return null;
-  if (isSuperAdminRole(user.role)) return 'all';
-  const service = normalizeStaffService(user.user_metadata.service ?? user.user_metadata.department);
-  const clubSlug = user.user_metadata.clubSlug;
-  if (isStandardAdminRole(user.role) && service === 'clubs' && findClub(clubSlug)) return clubSlug;
-  return null;
-}
 
 function imageExtension(contents: Buffer) {
   if (contents.length >= 3 && contents[0] === 0xff && contents[1] === 0xd8 && contents[2] === 0xff) return 'jpg';
@@ -45,9 +36,9 @@ function unavailable(error: unknown) {
     ? error.code
     : '';
   const message = code === '42P01'
-    ? 'Le fil d’actualité des clubs n’est pas encore installé. Exécutez scripts/23_club_news_feed.sql.'
+    ? 'Le schéma des responsables ou le fil d’actualité des clubs est absent. Exécutez scripts/20_create_clubs.sql et scripts/23_club_news_feed.sql.'
     : code === '42501'
-      ? 'Le compte PostgreSQL du site n’a pas les droits requis. Exécutez scripts/23_club_news_feed.sql.'
+      ? 'Le compte PostgreSQL du site n’a pas les droits requis. Exécutez scripts/20_create_clubs.sql et scripts/23_club_news_feed.sql.'
       : code
         ? `Erreur PostgreSQL pour le fil des clubs (code ${code}).`
         : 'Le service de stockage des photos des clubs est indisponible.';
@@ -93,7 +84,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
-  const assignment = managerClub(user);
+  let assignment: string | 'all' | null;
+  try {
+    assignment = await getClubManagerScope(user);
+  } catch (error) {
+    return unavailable(error);
+  }
   if (!user || !assignment) {
     return NextResponse.json({ error: 'Seuls les responsables des clubs peuvent publier des photos.' }, { status: 403 });
   }
@@ -162,7 +158,12 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
-  const assignment = managerClub(user);
+  let assignment: string | 'all' | null;
+  try {
+    assignment = await getClubManagerScope(user);
+  } catch (error) {
+    return unavailable(error);
+  }
   if (!user || !assignment) {
     return NextResponse.json({ error: 'Seuls les responsables des clubs peuvent supprimer une publication.' }, { status: 403 });
   }

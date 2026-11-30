@@ -137,14 +137,32 @@ async function siteAuditedPOST(request: NextRequest) {
       service: assignedService,
       ...(club ? { clubSlug: club.slug } : {}),
     });
-    const { rows } = await pool.query(
-      `INSERT INTO public.app_users
-         (email, password_hash, role, user_metadata, email_verified_at, must_reset_password)
-       VALUES ($1, $2, $3, $4::jsonb, NOW(), FALSE)
-       RETURNING id, email, role, user_metadata, email_verified_at, created_at`,
-      [email, passwordHash, role, metadata],
-    );
-    const account = rows[0];
+    const client = await pool.connect();
+    let account;
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        `INSERT INTO public.app_users
+           (email, password_hash, role, user_metadata, email_verified_at, must_reset_password)
+         VALUES ($1, $2, $3, $4::jsonb, NOW(), FALSE)
+         RETURNING id, email, role, user_metadata, email_verified_at, created_at`,
+        [email, passwordHash, role, metadata],
+      );
+      account = rows[0];
+      if (club) {
+        await client.query(
+          `INSERT INTO public.club_admins (user_id, club_slug, assigned_by)
+           VALUES ($1, $2, $3)`,
+          [account.id, club.slug, auth.user.id],
+        );
+      }
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
 
     return NextResponse.json({
       account: {

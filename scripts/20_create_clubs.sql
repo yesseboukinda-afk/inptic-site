@@ -77,6 +77,41 @@ SET user_metadata = jsonb_set(user_metadata, '{clubSlug}', '"club-creation-numer
     updated_at = NOW()
 WHERE user_metadata->>'clubSlug' = 'club-robotique';
 
+CREATE TABLE IF NOT EXISTS public.club_admins (
+  user_id UUID PRIMARY KEY REFERENCES public.app_users(id) ON DELETE CASCADE,
+  club_slug TEXT NOT NULL CHECK (club_slug IN ('club-sportif', 'club-creation-numerique')),
+  assigned_by UUID REFERENCES public.app_users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+INSERT INTO public.club_admins (user_id, club_slug)
+SELECT id, user_metadata->>'clubSlug'
+FROM public.app_users
+WHERE role IN ('admin', 'administrateur', 'administrator')
+  AND lower(COALESCE(user_metadata->>'service', user_metadata->>'department', '')) = 'clubs'
+  AND user_metadata->>'clubSlug' IN ('club-sportif', 'club-creation-numerique')
+ON CONFLICT (user_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.club_admin_invitations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  invited_email TEXT NOT NULL,
+  club_slug TEXT NOT NULL CHECK (club_slug IN ('club-sportif', 'club-creation-numerique')),
+  token_hash TEXT NOT NULL UNIQUE CHECK (token_hash ~ '^[a-f0-9]{64}$'),
+  invited_by UUID REFERENCES public.app_users(id) ON DELETE SET NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  accepted_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS club_admin_invitations_one_pending_idx
+  ON public.club_admin_invitations(lower(invited_email), club_slug)
+  WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS club_admin_invitations_token_expiry_idx
+  ON public.club_admin_invitations(token_hash, expires_at)
+  WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
 CREATE UNIQUE INDEX IF NOT EXISTS club_applications_one_active_per_student_idx
   ON public.club_applications(user_id)
   WHERE status IN ('pending', 'accepted');
@@ -89,6 +124,10 @@ CREATE INDEX IF NOT EXISTS club_applications_user_created_idx
 
 GRANT SELECT, INSERT, UPDATE
 ON TABLE public.club_applications
+TO "c1668531c_inptic-site";
+
+GRANT SELECT, INSERT, UPDATE, DELETE
+ON TABLE public.club_admins, public.club_admin_invitations
 TO "c1668531c_inptic-site";
 
 CREATE TABLE IF NOT EXISTS public.club_likes (

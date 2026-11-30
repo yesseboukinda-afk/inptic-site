@@ -59,8 +59,12 @@ jamais renvoyées au navigateur ; chaque nouvelle configuration est testée avan
 son activation.
 
 Après la création du schéma applicatif sur une nouvelle base, ou pour mettre à jour
-une base existante, exécutez `scripts/20_create_clubs.sql`. Les responsables sont créés depuis
-`/admin`, avec le service « Gestion des clubs » et le club qui leur est attribué.
+une base existante, exécutez `scripts/20_create_clubs.sql`. Le superadmin peut inviter
+par e-mail un administrateur de club depuis `/clubs` ; le destinataire doit accepter
+l’invitation en se connectant ou en créant un compte avec cette adresse. Les administrateurs
+peuvent traiter les candidatures, retirer les membres et publier dans leur club. Le
+superadmin peut changer leur club, leur retirer leur attribution ou annuler une invitation.
+Les comptes du personnel déjà attribués aux clubs sont conservés par la migration.
 Les étudiants peuvent candidater à un seul sous-club à la fois, parmi les disciplines
 sportives ou les activités de création numérique (développement, réseau, infographie
 et audiovisuel). Tous les visiteurs peuvent aimer ou ne plus aimer chaque club ; les

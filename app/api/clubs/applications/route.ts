@@ -2,26 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { findClub, findClubSubclub } from '@/lib/clubs';
-import { isStandardAdminRole, isSuperAdminRole, normalizeStaffService } from '@/lib/roles';
+import { getClubManagerScope } from '@/lib/club-access';
+import { isSuperAdminRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-function managerClub(user: Awaited<ReturnType<typeof getAuthenticatedUser>>) {
-  if (!user) return null;
-  if (isSuperAdminRole(user.role)) return 'all';
-  const service = normalizeStaffService(user.user_metadata.service ?? user.user_metadata.department);
-  const slug = user.user_metadata.clubSlug;
-  if (isStandardAdminRole(user.role) && service === 'clubs' && findClub(slug)) return slug;
-  return null;
-}
 
 function unavailable(error: unknown) {
   const code = error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
     ? error.code
     : '';
   const message = code === '42P01'
-    ? 'La table des candidatures est absente de cette base PostgreSQL. Exécutez scripts/20_create_clubs.sql sur la base utilisée par le site.'
+    ? 'Le schéma des responsables ou la table des candidatures est absent. Exécutez scripts/20_create_clubs.sql sur la base utilisée par le site.'
     : code === '42501'
       ? 'Le compte PostgreSQL du site n’a pas les droits de lecture sur les candidatures. Exécutez la version actuelle de scripts/20_create_clubs.sql.'
       : code === '42703'
@@ -39,7 +31,12 @@ export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: 'Connectez-vous pour consulter votre candidature.' }, { status: 401 });
 
-  const assignment = managerClub(user);
+  let assignment: string | 'all' | null;
+  try {
+    assignment = await getClubManagerScope(user);
+  } catch (error) {
+    return unavailable(error);
+  }
   try {
     if (assignment) {
       const { rows } = await getPostgresPool().query(
@@ -55,7 +52,7 @@ export async function GET(request: NextRequest) {
         [assignment],
       );
       return NextResponse.json(
-        { mode: 'manager', clubSlug: assignment, applications: rows },
+        { mode: 'manager', clubSlug: assignment, isSuperAdmin: isSuperAdminRole(user.role), applications: rows },
         { headers: { 'Cache-Control': 'no-store' } },
       );
     }
@@ -141,7 +138,12 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: 'Session requise.' }, { status: 401 });
-  const assignment = managerClub(user);
+  let assignment: string | 'all' | null;
+  try {
+    assignment = await getClubManagerScope(user);
+  } catch (error) {
+    return unavailable(error);
+  }
   if (!assignment) return NextResponse.json({ error: 'Accès réservé aux responsables de clubs.' }, { status: 403 });
 
   let body: { id?: unknown; decision?: unknown; note?: unknown };
@@ -150,6 +152,7 @@ export async function PATCH(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 });
   }
+
   const id = typeof body.id === 'string' ? body.id : '';
   const decision = body.decision;
   const note = typeof body.note === 'string' ? body.note.trim() : '';
@@ -199,5 +202,43 @@ export async function PATCH(request: NextRequest) {
     return unavailable(error);
   } finally {
     client.release();
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const user = await getAuthenticatedUser(request);
+  if (!user) return NextResponse.json({ error: 'Session requise.' }, { status: 401 });
+
+  let assignment: string | 'all' | null;
+  try {
+    assignment = await getClubManagerScope(user);
+  } catch (error) {
+    return unavailable(error);
+  }
+  if (!assignment) return NextResponse.json({ error: 'Accès réservé aux responsables de clubs.' }, { status: 403 });
+
+  let body: { id?: unknown };
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Requête invalide.' }, { status: 400 });
+  }
+  const id = typeof body.id === 'string' ? body.id : '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+    return NextResponse.json({ error: 'Identifiant de membre invalide.' }, { status: 400 });
+  }
+
+  try {
+    const result = await getPostgresPool().query(
+      `DELETE FROM public.club_applications
+       WHERE id = $1 AND status = 'accepted'
+         AND ($2::text = 'all' OR club_slug = $2)
+       RETURNING id`,
+      [id, assignment],
+    );
+    if (!result.rowCount) return NextResponse.json({ error: 'Membre introuvable pour votre club.' }, { status: 404 });
+    return NextResponse.json({ success: true, id });
+  } catch (error) {
+    return unavailable(error);
   }
 }

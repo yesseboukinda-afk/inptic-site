@@ -39,7 +39,8 @@ function getDatabaseErrorResponse(error: unknown) {
 export async function GET() {
   try {
     const { rows } = await getPostgresPool().query(
-      `SELECT applications.club_slug AS "clubSlug",
+      `SELECT applications.id,
+              applications.club_slug AS "clubSlug",
               applications.subclub_slug AS "subclubSlug",
               COALESCE(
                 NULLIF(BTRIM(users.user_metadata->>'full_name'), ''),
