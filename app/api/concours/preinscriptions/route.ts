@@ -58,9 +58,10 @@ async function siteAuditedPOST(request: NextRequest) {
     : typeof metadataName === 'string' && metadataName.trim()
       ? metadataName.trim()
       : user.email.split('@')[0];
+  const phone = typeof body?.phone === 'string' ? body.phone.trim() : '';
   const email = user.email.trim().toLowerCase();
 
-  if (fullName.length > 160 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+  if (fullName.length > 160 || phone.length > 40 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
     return NextResponse.json({ error: 'Les informations du compte candidat ne sont pas valides.' }, { status: 400 });
   }
 
@@ -82,13 +83,14 @@ async function siteAuditedPOST(request: NextRequest) {
   try {
     await getPostgresPool().query(
       `INSERT INTO public.concours_preinscriptions
-         (user_id, concours_slug, full_name, email)
-       VALUES ($1, $2, $3, $4)
+         (user_id, concours_slug, full_name, email, phone)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (user_id) DO UPDATE
        SET concours_slug = EXCLUDED.concours_slug,
            full_name = EXCLUDED.full_name,
-           email = EXCLUDED.email`,
-      [user.id, concoursSlug, fullName, email],
+           email = EXCLUDED.email,
+           phone = EXCLUDED.phone`,
+      [user.id, concoursSlug, fullName, email, phone],
     );
   } catch (error) {
     console.error('Erreur PostgreSQL lors de l’enregistrement de la préinscription:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');

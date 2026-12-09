@@ -11,11 +11,13 @@ import {
   ArrowRight,
   Bot,
   Box,
+  BookOpen,
   FileText,
   GraduationCap,
   X,
   Megaphone,
   ChevronDown,
+  Presentation,
 } from 'lucide-react';
 
 import Link from 'next/link';
@@ -60,6 +62,18 @@ const quickActions = [
     label: 'ANDCG',
     icon: GraduationCap,
     ariaLabel: 'Annuaire national des diplômés du Gabon',
+  },
+  {
+    key: 'elearning',
+    label: 'E-learning',
+    icon: BookOpen,
+    ariaLabel: 'Accéder à la plateforme e-learning',
+  },
+  {
+    key: 'soutenance',
+    label: 'Soutenance',
+    icon: Presentation,
+    ariaLabel: 'Accéder à la plateforme des soutenances',
   },
 ] as const;
 
@@ -953,7 +967,7 @@ export default function Hero() {
           QUICK ACTIONS - MOBILE
           ===================================================== */}
 
-      <div className="relative z-20 mt-5 grid grid-cols-5 gap-2 px-3 sm:mt-6 sm:gap-3 sm:px-4 xl:hidden">
+      <div className="relative z-20 mt-5 grid grid-cols-4 gap-2 px-3 sm:mt-6 sm:grid-cols-7 sm:gap-3 sm:px-4 xl:hidden">
 
         {quickActions.map(
           ({
@@ -1003,11 +1017,17 @@ export default function Hero() {
             /**
              * ANDG
              */
-            if (actionKey === 'andcg') {
+            if (actionKey === 'andcg' || actionKey === 'elearning' || actionKey === 'soutenance') {
               return (
                 <div key={actionKey} className="flex min-w-0 flex-col items-center gap-1.5">
                   <a
-                    href="https://andcg.onrender.com/"
+                    href={
+                      actionKey === 'andcg'
+                        ? 'https://andcg.onrender.com/'
+                        : actionKey === 'elearning'
+                          ? 'https://elearning-inptic.org/'
+                          : 'https://soutenance.inptic-ga.org/'
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     aria-label={localizedAriaLabel}
@@ -1131,11 +1151,17 @@ export default function Hero() {
              * =================================================
              */
 
-            if (actionKey === 'andcg') {
+            if (actionKey === 'andcg' || actionKey === 'elearning' || actionKey === 'soutenance') {
               return (
                 <div key={actionKey} className="flex flex-col items-center gap-1.5">
                   <a
-                    href="https://andcg.onrender.com/"
+                    href={
+                      actionKey === 'andcg'
+                        ? 'https://andcg.onrender.com/'
+                        : actionKey === 'elearning'
+                          ? 'https://elearning-inptic.org/'
+                          : 'https://soutenance.inptic-ga.org/'
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className={actionButtonClassName}

@@ -1,4 +1,5 @@
 import { getPostgresPool } from '@/lib/postgres';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -28,7 +29,7 @@ export async function GET(request: NextRequest) {
       ...titles.rows.map(({ label }) => ({ label, value: label, type: 'titre' })),
       ...authors.rows.map(({ label }) => ({ label, value: label, type: 'auteur' })),
     ].slice(0, 8);
-    return NextResponse.json({ suggestions }, { headers: { 'Cache-Control': 'public, max-age=60' } });
+    return NextResponse.json({ suggestions }, { headers: { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
   } catch (error) {
     console.error('[Library API] Search suggestions failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json({ error: 'Impossible de charger les suggestions.' }, { status: 503 });

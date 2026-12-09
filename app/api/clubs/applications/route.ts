@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { findClub, findClubSubclub } from '@/lib/clubs';
-import { getClubManagerScope } from '@/lib/club-access';
+import { getClubManagerScope, type ClubManagerScope } from '@/lib/club-access';
 import { isSuperAdminRole } from '@/lib/roles';
 
 export const runtime = 'nodejs';
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: 'Connectez-vous pour consulter votre candidature.' }, { status: 401 });
 
-  let assignment: string | 'all' | null;
+  let assignment: ClubManagerScope | 'all' | null;
   try {
     assignment = await getClubManagerScope(user);
   } catch (error) {
@@ -39,6 +39,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     if (assignment) {
+      const scope = assignment === 'all' ? null : assignment;
       const { rows } = await getPostgresPool().query(
         `SELECT id, user_id AS "userId", candidate_name AS "candidateName",
                 candidate_email AS "candidateEmail", club_slug AS "clubSlug",
@@ -46,13 +47,20 @@ export async function GET(request: NextRequest) {
                 decision_note AS "decisionNote",
                 created_at AS "createdAt"
          FROM public.club_applications
-         WHERE ($1::text = 'all' OR club_slug = $1)
+         WHERE ($1::text IS NULL OR club_slug = $1)
+           AND ($2::text IS NULL OR subclub_slug = $2)
          ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, created_at DESC
          LIMIT 300`,
-        [assignment],
+        [scope?.clubSlug ?? null, scope?.subclubSlug ?? null],
       );
       return NextResponse.json(
-        { mode: 'manager', clubSlug: assignment, isSuperAdmin: isSuperAdminRole(user.role), applications: rows },
+        {
+          mode: 'manager',
+          clubSlug: assignment === 'all' ? 'all' : assignment.clubSlug,
+          subclubSlug: assignment === 'all' ? null : assignment.subclubSlug,
+          isSuperAdmin: isSuperAdminRole(user.role),
+          applications: rows,
+        },
         { headers: { 'Cache-Control': 'no-store' } },
       );
     }
@@ -138,7 +146,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: 'Session requise.' }, { status: 401 });
-  let assignment: string | 'all' | null;
+  let assignment: ClubManagerScope | 'all' | null;
   try {
     assignment = await getClubManagerScope(user);
   } catch (error) {
@@ -166,12 +174,14 @@ export async function PATCH(request: NextRequest) {
   try {
     await client.query('BEGIN');
     const application = await client.query(
-      `SELECT id, user_id, club_slug, status
+      `SELECT id, user_id, club_slug, subclub_slug, status
        FROM public.club_applications WHERE id = $1 FOR UPDATE`,
       [id],
     );
     const current = application.rows[0];
-    if (!current || (assignment !== 'all' && current.club_slug !== assignment)) {
+    if (!current || (assignment !== 'all' &&
+        (current.club_slug !== assignment.clubSlug ||
+         (assignment.subclubSlug && current.subclub_slug !== assignment.subclubSlug)))) {
       await client.query('ROLLBACK');
       return NextResponse.json({ error: 'Candidature introuvable pour votre club.' }, { status: 404 });
     }
@@ -209,7 +219,7 @@ export async function DELETE(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: 'Session requise.' }, { status: 401 });
 
-  let assignment: string | 'all' | null;
+  let assignment: ClubManagerScope | 'all' | null;
   try {
     assignment = await getClubManagerScope(user);
   } catch (error) {
@@ -232,9 +242,13 @@ export async function DELETE(request: NextRequest) {
     const result = await getPostgresPool().query(
       `DELETE FROM public.club_applications
        WHERE id = $1 AND status = 'accepted'
-         AND ($2::text = 'all' OR club_slug = $2)
+         AND ($2::text IS NULL OR club_slug = $2)
+         AND ($3::text IS NULL OR subclub_slug = $3)
        RETURNING id`,
-      [id, assignment],
+      [
+        assignment === 'all' ? null : assignment.clubSlug,
+        assignment === 'all' ? null : assignment.subclubSlug,
+      ],
     );
     if (!result.rowCount) return NextResponse.json({ error: 'Membre introuvable pour votre club.' }, { status: 404 });
     return NextResponse.json({ success: true, id });

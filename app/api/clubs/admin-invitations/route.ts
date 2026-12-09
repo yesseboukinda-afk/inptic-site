@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { findClub } from '@/lib/clubs';
+import { findClub, findClubSubclub } from '@/lib/clubs';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser, hashOpaqueToken } from '@/lib/postgres-auth';
 
@@ -27,7 +27,8 @@ export async function GET(request: NextRequest) {
 
   try {
     const { rows } = await getPostgresPool().query(
-      `SELECT invited_email AS email, club_slug AS "clubSlug", expires_at AS "expiresAt"
+      `SELECT invited_email AS email, club_slug AS "clubSlug",
+              subclub_slug AS "subclubSlug", expires_at AS "expiresAt"
        FROM public.club_admin_invitations
        WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
        LIMIT 1`,
@@ -35,12 +36,19 @@ export async function GET(request: NextRequest) {
     );
     const invitation = rows[0];
     const club = invitation ? findClub(invitation.clubSlug) : undefined;
-    if (!invitation || !club) return NextResponse.json({ error: 'Cette invitation est invalide ou a expiré.' }, { status: 404 });
+    const subclub = invitation?.subclubSlug
+      ? findClubSubclub(invitation.clubSlug, invitation.subclubSlug)
+      : undefined;
+    if (!invitation || !club || (invitation.subclubSlug && !subclub)) {
+      return NextResponse.json({ error: 'Cette invitation est invalide ou a expiré.' }, { status: 404 });
+    }
     return NextResponse.json({
       invitation: {
         email: invitation.email,
         clubSlug: club.slug,
         clubName: club.name,
+        subclubSlug: subclub?.slug ?? null,
+        subclubName: subclub?.name ?? null,
         expiresAt: invitation.expiresAt,
       },
     }, { headers: { 'Cache-Control': 'no-store' } });
@@ -67,7 +75,7 @@ export async function POST(request: NextRequest) {
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT id, invited_email, club_slug, invited_by
+      `SELECT id, invited_email, club_slug, subclub_slug, invited_by
        FROM public.club_admin_invitations
        WHERE token_hash = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
        FOR UPDATE`,
@@ -83,23 +91,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Connectez-vous avec l’adresse e-mail qui a reçu cette invitation.' }, { status: 403 });
     }
     const existing = await client.query(
-      'SELECT club_slug FROM public.club_admins WHERE user_id = $1 FOR UPDATE',
+      'SELECT club_slug, subclub_slug FROM public.club_admins WHERE user_id = $1 FOR UPDATE',
       [user.id],
     );
     if (existing.rows[0]) {
       await client.query('ROLLBACK');
       return NextResponse.json(
-        { error: existing.rows[0].club_slug === invitation.club_slug
-          ? 'Vous êtes déjà administrateur de ce club.'
-          : 'Vous êtes déjà administrateur d’un autre club. Demandez au superadmin de modifier votre attribution.' },
+        { error: existing.rows[0].club_slug === invitation.club_slug &&
+          existing.rows[0].subclub_slug === invitation.subclub_slug
+          ? 'Vous êtes déjà administrateur de cette affectation.'
+          : existing.rows[0].club_slug === invitation.club_slug
+            ? 'Vous êtes déjà administrateur d’une autre partie de ce club. Demandez au superadmin de modifier votre attribution.'
+            : 'Vous êtes déjà administrateur d’un autre club. Demandez au superadmin de modifier votre attribution.' },
         { status: 409 },
       );
     }
 
     await client.query(
-      `INSERT INTO public.club_admins (user_id, club_slug, assigned_by)
-       VALUES ($1, $2, $3)`,
-      [user.id, invitation.club_slug, invitation.invited_by],
+      `INSERT INTO public.club_admins (user_id, club_slug, subclub_slug, assigned_by)
+       VALUES ($1, $2, $3, $4)`,
+      [user.id, invitation.club_slug, invitation.subclub_slug, invitation.invited_by],
     );
     await client.query(
       'UPDATE public.club_admin_invitations SET accepted_at = NOW() WHERE id = $1',

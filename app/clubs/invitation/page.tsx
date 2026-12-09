@@ -9,6 +9,8 @@ type Invitation = {
   email: string;
   clubSlug: string;
   clubName: string;
+  subclubSlug: string | null;
+  subclubName: string | null;
   expiresAt: string;
 };
 
@@ -64,7 +66,7 @@ export default function ClubInvitationPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Impossible d’accepter cette invitation.');
-      setMessage('Invitation acceptée. Vous êtes maintenant administrateur de ce club.');
+      setMessage('Invitation acceptée. Votre attribution de responsable est maintenant active.');
       window.setTimeout(() => window.location.assign('/clubs'), 900);
     } catch (acceptError) {
       setError(acceptError instanceof Error ? acceptError.message : 'Impossible d’accepter cette invitation.');
@@ -101,7 +103,7 @@ export default function ClubInvitationPage() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Impossible d’accepter cette invitation.');
-      setMessage('Invitation acceptée. Vous êtes maintenant administrateur de ce club.');
+      setMessage('Invitation acceptée. Votre attribution de responsable est maintenant active.');
       window.setTimeout(() => window.location.assign('/clubs'), 900);
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : 'Connexion ou création du compte impossible.');
@@ -133,7 +135,9 @@ export default function ClubInvitationPage() {
         ) : invitation ? (
           <>
             <p className="mt-3 leading-7 text-slate-600">
-              Vous êtes invité(e) à devenir administrateur de <strong className="text-slate-900">{invitation.clubName}</strong>.
+              Vous êtes invité(e) à administrer{' '}
+              <strong className="text-slate-900">{invitation.subclubName || invitation.clubName}</strong>
+              {invitation.subclubName && <> au sein du club <strong className="text-slate-900">{invitation.clubName}</strong></>}.
               L’invitation a été envoyée à <strong className="text-slate-900">{invitation.email}</strong>.
             </p>
             {matchingAccount ? (

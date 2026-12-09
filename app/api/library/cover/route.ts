@@ -11,6 +11,7 @@ import {
   shouldUseLibraryFileCatalog,
 } from '@/lib/library-file-catalog.mjs';
 import { resolveStoredFilePath } from '@/lib/localStorage';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -49,7 +50,7 @@ async function serveFileCatalogCover(id: string) {
     headers: {
       'Content-Type': libraryFileMimeType(book.legacyCoverName, true),
       'Content-Length': String(fileStat.size),
-      'Cache-Control': 'no-store',
+      'Cache-Control': PUBLIC_CACHE_20_MINUTES,
       'X-Content-Type-Options': 'nosniff',
     },
   });
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest) {
       headers: {
         'Content-Type': libraryFileMimeType(filename, true),
         'Content-Length': String(fileStat.size),
-        'Cache-Control': 'no-store',
+        'Cache-Control': PUBLIC_CACHE_20_MINUTES,
         'X-Content-Type-Options': 'nosniff',
       },
     });

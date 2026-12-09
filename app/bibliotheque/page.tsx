@@ -38,7 +38,7 @@ export default function LibraryPage() {
     const params = new URLSearchParams({ sort: 'title', page: String(page), limit: '24' });
     if (initial !== 'ALL') params.set('initial', initial);
     try {
-      const response = await fetch(`/api/library/books?${params}`, { cache: 'no-store', signal });
+      const response = await fetch(`/api/library/books?${params}`, { signal });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         const message = data.error || 'Le catalogue est indisponible.';

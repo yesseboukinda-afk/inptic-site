@@ -1,6 +1,7 @@
 import { createReadStream } from 'node:fs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPublicStoredFileInfo } from '@/lib/localStorage';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 
 const PUBLIC_BUCKETS = new Set([
   'annonces-attachments',
@@ -54,7 +55,7 @@ export async function GET(
         'Content-Disposition': `${downloadName ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeFilename(filename)}`,
         'Accept-Ranges': 'bytes',
         ...(range ? { 'Content-Range': `bytes ${start}-${end}/${file.size}` } : {}),
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': PUBLIC_CACHE_20_MINUTES,
         'X-Content-Type-Options': 'nosniff',
       },
     });

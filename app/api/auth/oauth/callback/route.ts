@@ -15,20 +15,27 @@ async function siteAuditedGET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
   const returnedState = request.nextUrl.searchParams.get('state') || '';
   const storedState = request.cookies.get('inptic_oauth_state')?.value || '';
-  const [provider, state, storedAudience] = storedState.split(':', 3);
+  const [provider, state, storedAudience, storedRedirectTo] = storedState.split(':', 4);
   const audience = storedAudience || 'candidate';
+  const redirectTo = storedRedirectTo === '/concours'
+    ? '/concours'
+    : audience === 'alumni'
+      ? '/alumni'
+      : '/candidat';
 
   if (
     callbackError || !code || provider !== 'google' || !state ||
     (audience !== 'candidate' && audience !== 'alumni') ||
+    (storedRedirectTo && storedRedirectTo !== '/concours' && storedRedirectTo !== '/candidat' && storedRedirectTo !== '/alumni') ||
+    (audience === 'alumni' && redirectTo !== '/alumni') ||
     !safeEqual(state, returnedState)
   ) {
-    return redirectWithError(siteUrl, 'oauth-failed', audience);
+    return redirectWithError(siteUrl, 'oauth-failed', audience, redirectTo);
   }
 
   try {
     const identity = await fetchIdentity(provider, code, request);
-    if (!identity.email) return redirectWithError(siteUrl, 'oauth-email-required', audience);
+    if (!identity.email) return redirectWithError(siteUrl, 'oauth-email-required', audience, redirectTo);
 
     const role = audience === 'alumni' ? 'alumni' : 'etudiant';
     const metadata = JSON.stringify({
@@ -50,10 +57,10 @@ async function siteAuditedGET(request: NextRequest) {
     );
     const user = result.rows[0] as { id: string; role: string } | undefined;
     if (!user || (audience === 'alumni' && !isAlumniRole(user.role) && !isSuperAdminRole(user.role))) {
-      return redirectWithError(siteUrl, 'account-not-alumni', audience);
+      return redirectWithError(siteUrl, 'account-not-alumni', audience, redirectTo);
     }
 
-    const destination = audience === 'alumni' ? '/alumni?oauth=success' : '/candidat?oauth=success';
+    const destination = `${redirectTo}?oauth=success`;
     const response = NextResponse.redirect(new URL(destination, siteUrl));
     await createAuthSession(user.id, response);
     response.cookies.set('inptic_oauth_state', '', {
@@ -65,7 +72,7 @@ async function siteAuditedGET(request: NextRequest) {
     });
     return response;
   } catch {
-    return redirectWithError(siteUrl, 'oauth-failed', audience);
+    return redirectWithError(siteUrl, 'oauth-failed', audience, redirectTo);
   }
 }
 
@@ -141,8 +148,13 @@ function safeEqual(first: string, second: string) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function redirectWithError(siteUrl: string, code: string, audience = 'candidate') {
-  const url = new URL(audience === 'alumni' ? '/alumni' : '/candidat', siteUrl);
+function redirectWithError(siteUrl: string, code: string, audience = 'candidate', redirectTo?: string) {
+  const destination = redirectTo === '/concours'
+    ? '/concours'
+    : audience === 'alumni'
+      ? '/alumni'
+      : '/candidat';
+  const url = new URL(destination, siteUrl);
   url.searchParams.set('authError', code);
   const response = NextResponse.redirect(url);
   response.cookies.set('inptic_oauth_state', '', {

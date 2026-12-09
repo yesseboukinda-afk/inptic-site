@@ -22,6 +22,7 @@ type Application = {
 type ClubData = {
   mode: 'student' | 'manager';
   clubSlug: string | 'all';
+  subclubSlug?: string | null;
   isSuperAdmin?: boolean;
   applications: Application[];
 };
@@ -38,12 +39,14 @@ type ClubAdmin = {
   email: string;
   name: string;
   clubSlug: string;
+  subclubSlug: string | null;
 };
 
 type ClubAdminInvitation = {
   id: string;
   email: string;
   clubSlug: string;
+  subclubSlug: string | null;
   expiresAt: string;
 };
 
@@ -128,6 +131,7 @@ export default function ClubsPage() {
   const [adminSaving, setAdminSaving] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminClubSlug, setAdminClubSlug] = useState<string>(CLUBS[0].slug);
+  const [adminSubclubSlug, setAdminSubclubSlug] = useState('');
   const [selectedClubSlug, setSelectedClubSlug] = useState<string | null>(null);
   const [selectedSubclubSlug, setSelectedSubclubSlug] = useState<string | null>(null);
   const [supportsViewTransitions, setSupportsViewTransitions] = useState(false);
@@ -227,6 +231,7 @@ export default function ClubsPage() {
   const newsFeedClubSlug = data?.mode === 'manager'
     ? data.clubSlug === 'all' ? managerNewsClubSlug : data.clubSlug
     : selectedClubSlug;
+  const canManageClubNews = data?.mode === 'manager' && (data.clubSlug === 'all' || !data.subclubSlug);
 
   const refreshClubNews = useCallback(async (clubSlug: string) => {
     setClubNewsLoading(true);
@@ -411,7 +416,10 @@ export default function ClubsPage() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Impossible de modifier les administrateurs.');
       setMessage(successMessage);
-      if (method === 'POST') setAdminEmail('');
+      if (method === 'POST') {
+        setAdminEmail('');
+        setAdminSubclubSlug('');
+      }
       await refreshClubAdmins();
     } catch (adminError) {
       setError(adminError instanceof Error ? adminError.message : 'Impossible de modifier les administrateurs.');
@@ -606,7 +614,11 @@ export default function ClubsPage() {
               <div>
                 <p className="inline-flex items-center gap-2 text-sm font-semibold text-blue-800"><ShieldCheck size={17} /> Espace responsable</p>
                 <h2 id="manager-heading" className="mt-2 text-2xl font-bold text-slate-900">
-                  {data.clubSlug === 'all' ? 'Candidatures de tous les clubs' : clubBySlug(data.clubSlug)?.name}
+                  {data.clubSlug === 'all'
+                    ? 'Candidatures de tous les clubs'
+                    : data.subclubSlug
+                      ? `${findClubSubclub(data.clubSlug, data.subclubSlug)?.name} · ${clubBySlug(data.clubSlug)?.name}`
+                      : clubBySlug(data.clubSlug)?.name}
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">Examinez les candidatures et acceptez ou refusez les demandes en attente.</p>
               </div>
@@ -626,16 +638,21 @@ export default function ClubsPage() {
                 </select>
               </label>
             )}
-            {newsFeedClubSlug && clubNewsSection(newsFeedClubSlug, true)}
+            {newsFeedClubSlug && clubNewsSection(newsFeedClubSlug, Boolean(canManageClubNews))}
             {data.isSuperAdmin && (
               <section className="mt-8 border-t border-slate-200 pt-7" aria-labelledby="club-admins-heading">
-                <h3 id="club-admins-heading" className="text-xl font-bold text-slate-900">Administrateurs des clubs</h3>
-                <p className="mt-1 text-sm text-slate-600">Invitez un administrateur par e-mail ou modifiez l’attribution d’un administrateur existant.</p>
+                <h3 id="club-admins-heading" className="text-xl font-bold text-slate-900">Administrateurs des clubs et sous-clubs</h3>
+                <p className="mt-1 text-sm text-slate-600">Invitez un responsable par e-mail ou modifiez son périmètre d’accès.</p>
                 <form
-                  className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                  className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    void manageClubAdmin('invite', 'POST', { email: adminEmail, clubSlug: adminClubSlug }, 'Invitation envoyée par e-mail.');
+                    void manageClubAdmin(
+                      'invite',
+                      'POST',
+                      { email: adminEmail, clubSlug: adminClubSlug, subclubSlug: adminSubclubSlug || null },
+                      'Invitation envoyée par e-mail.',
+                    );
                   }}
                 >
                   <label className="text-sm font-semibold text-slate-700">
@@ -653,10 +670,26 @@ export default function ClubsPage() {
                     Club
                     <select
                       value={adminClubSlug}
-                      onChange={(event) => setAdminClubSlug(event.target.value)}
+                      onChange={(event) => {
+                        setAdminClubSlug(event.target.value);
+                        setAdminSubclubSlug('');
+                      }}
                       className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
                     >
                       {CLUBS.map((club) => <option key={club.slug} value={club.slug}>{club.name}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Sous-club
+                    <select
+                      value={adminSubclubSlug}
+                      onChange={(event) => setAdminSubclubSlug(event.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                    >
+                      <option value="">Tout le club</option>
+                      {CLUBS.find((club) => club.slug === adminClubSlug)?.subclubs.map((subclub) => (
+                        <option key={subclub.slug} value={subclub.slug}>{subclub.name}</option>
+                      ))}
                     </select>
                   </label>
                   <button
@@ -685,10 +718,32 @@ export default function ClubsPage() {
                           aria-label={`Club attribué à ${admin.email}`}
                           value={admin.clubSlug}
                           disabled={Boolean(adminSaving)}
-                          onChange={(event) => void manageClubAdmin(`club-${admin.id}`, 'PATCH', { userId: admin.id, clubSlug: event.target.value }, 'Attribution de l’administrateur modifiée.')}
+                          onChange={(event) => void manageClubAdmin(
+                            `club-${admin.id}`,
+                            'PATCH',
+                            { userId: admin.id, clubSlug: event.target.value, subclubSlug: null },
+                            'Attribution de l’administrateur modifiée.',
+                          )}
                           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                         >
                           {CLUBS.map((club) => <option key={club.slug} value={club.slug}>{club.name}</option>)}
+                        </select>
+                        <select
+                          aria-label={`Sous-club attribué à ${admin.email}`}
+                          value={admin.subclubSlug || ''}
+                          disabled={Boolean(adminSaving)}
+                          onChange={(event) => void manageClubAdmin(
+                            `subclub-${admin.id}`,
+                            'PATCH',
+                            { userId: admin.id, clubSlug: admin.clubSlug, subclubSlug: event.target.value || null },
+                            'Attribution de l’administrateur modifiée.',
+                          )}
+                          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="">Tout le club</option>
+                          {CLUBS.find((club) => club.slug === admin.clubSlug)?.subclubs.map((subclub) => (
+                            <option key={subclub.slug} value={subclub.slug}>{subclub.name}</option>
+                          ))}
                         </select>
                         <button
                           type="button"
@@ -708,7 +763,9 @@ export default function ClubsPage() {
                         <span className="min-w-0 flex-1">
                           <span className="block font-semibold text-slate-800">{invitation.email}</span>
                           <span className="block text-sm text-slate-500">
-                            {clubBySlug(invitation.clubSlug)?.name} · expire le {new Date(invitation.expiresAt).toLocaleDateString('fr-FR')}
+                            {clubBySlug(invitation.clubSlug)?.name}
+                            {invitation.subclubSlug ? ` · ${findClubSubclub(invitation.clubSlug, invitation.subclubSlug)?.name}` : ''}
+                            {' · expire le '}{new Date(invitation.expiresAt).toLocaleDateString('fr-FR')}
                           </span>
                         </span>
                         <button

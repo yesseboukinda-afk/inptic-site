@@ -4,7 +4,7 @@ import { deleteStoredFile, getPublicStorageUrl, saveStoredFile } from '@/lib/loc
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthenticatedUser } from '@/lib/postgres-auth';
 import { CLUBS, findClub } from '@/lib/clubs';
-import { getClubManagerScope } from '@/lib/club-access';
+import { getClubManagerScope, type ClubManagerScope } from '@/lib/club-access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -84,13 +84,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
-  let assignment: string | 'all' | null;
+  let assignment: ClubManagerScope | 'all' | null;
   try {
     assignment = await getClubManagerScope(user);
   } catch (error) {
     return unavailable(error);
   }
-  if (!user || !assignment) {
+  if (!user || !assignment || (assignment !== 'all' && assignment.subclubSlug)) {
     return NextResponse.json({ error: 'Seuls les responsables des clubs peuvent publier des photos.' }, { status: 403 });
   }
 
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest) {
   const captionValue = formData.get('caption');
   const image = formData.get('image');
   const club = findClub(clubSlug);
-  if (!club || (assignment !== 'all' && assignment !== club.slug)) {
+  if (!club || (assignment !== 'all' && assignment.clubSlug !== club.slug)) {
     return NextResponse.json({ error: 'Vous ne pouvez publier que pour le club qui vous est attribué.' }, { status: 403 });
   }
   if (typeof captionValue !== 'string' || captionValue.trim().length > 500) {
@@ -158,13 +158,13 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const user = await getAuthenticatedUser(request);
-  let assignment: string | 'all' | null;
+  let assignment: ClubManagerScope | 'all' | null;
   try {
     assignment = await getClubManagerScope(user);
   } catch (error) {
     return unavailable(error);
   }
-  if (!user || !assignment) {
+  if (!user || !assignment || (assignment !== 'all' && assignment.subclubSlug)) {
     return NextResponse.json({ error: 'Seuls les responsables des clubs peuvent supprimer une publication.' }, { status: 403 });
   }
   const id = request.nextUrl.searchParams.get('id');
@@ -178,7 +178,7 @@ export async function DELETE(request: NextRequest) {
     );
     const post = rows[0];
     if (!post) return NextResponse.json({ error: 'Publication introuvable.' }, { status: 404 });
-    if (assignment !== 'all' && assignment !== post.clubSlug) {
+    if (assignment !== 'all' && assignment.clubSlug !== post.clubSlug) {
       return NextResponse.json({ error: 'Vous ne pouvez supprimer que les publications de votre club.' }, { status: 403 });
     }
 

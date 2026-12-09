@@ -80,9 +80,34 @@ WHERE user_metadata->>'clubSlug' = 'club-robotique';
 CREATE TABLE IF NOT EXISTS public.club_admins (
   user_id UUID PRIMARY KEY REFERENCES public.app_users(id) ON DELETE CASCADE,
   club_slug TEXT NOT NULL CHECK (club_slug IN ('club-sportif', 'club-creation-numerique')),
+  subclub_slug TEXT,
   assigned_by UUID REFERENCES public.app_users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT club_admins_subclub_slug_check CHECK (
+    subclub_slug IS NULL
+    OR (club_slug = 'club-sportif' AND subclub_slug IN ('football', 'taekwondo', 'boxe', 'karate', 'basketball'))
+    OR (club_slug = 'club-creation-numerique' AND subclub_slug IN ('developpement', 'reseau', 'infographie', 'audiovisuel'))
+  )
 );
+
+ALTER TABLE public.club_admins
+  ADD COLUMN IF NOT EXISTS subclub_slug TEXT;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'club_admins_subclub_slug_check'
+      AND conrelid = 'public.club_admins'::regclass
+  ) THEN
+    ALTER TABLE public.club_admins
+      ADD CONSTRAINT club_admins_subclub_slug_check CHECK (
+        subclub_slug IS NULL
+        OR (club_slug = 'club-sportif' AND subclub_slug IN ('football', 'taekwondo', 'boxe', 'karate', 'basketball'))
+        OR (club_slug = 'club-creation-numerique' AND subclub_slug IN ('developpement', 'reseau', 'infographie', 'audiovisuel'))
+      );
+  END IF;
+END $$;
 
 INSERT INTO public.club_admins (user_id, club_slug)
 SELECT id, user_metadata->>'clubSlug'
@@ -96,6 +121,7 @@ CREATE TABLE IF NOT EXISTS public.club_admin_invitations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   invited_email TEXT NOT NULL,
   club_slug TEXT NOT NULL CHECK (club_slug IN ('club-sportif', 'club-creation-numerique')),
+  subclub_slug TEXT,
   token_hash TEXT NOT NULL UNIQUE CHECK (token_hash ~ '^[a-f0-9]{64}$'),
   invited_by UUID REFERENCES public.app_users(id) ON DELETE SET NULL,
   expires_at TIMESTAMPTZ NOT NULL,
@@ -103,6 +129,25 @@ CREATE TABLE IF NOT EXISTS public.club_admin_invitations (
   revoked_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.club_admin_invitations
+  ADD COLUMN IF NOT EXISTS subclub_slug TEXT;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'club_admin_invitations_subclub_slug_check'
+      AND conrelid = 'public.club_admin_invitations'::regclass
+  ) THEN
+    ALTER TABLE public.club_admin_invitations
+      ADD CONSTRAINT club_admin_invitations_subclub_slug_check CHECK (
+        subclub_slug IS NULL
+        OR (club_slug = 'club-sportif' AND subclub_slug IN ('football', 'taekwondo', 'boxe', 'karate', 'basketball'))
+        OR (club_slug = 'club-creation-numerique' AND subclub_slug IN ('developpement', 'reseau', 'infographie', 'audiovisuel'))
+      );
+  END IF;
+END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS club_admin_invitations_one_pending_idx
   ON public.club_admin_invitations(lower(invited_email), club_slug)

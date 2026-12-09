@@ -317,18 +317,34 @@ html.dark body {
 
 html.dark .bg-white,
 html.dark .bg-slate-50,
+html.dark .bg-blue-50,
 html.dark .bg-gray-50 {
   background-color: #172033 !important;
 }
 
 html.dark .bg-slate-100,
+html.dark .bg-slate-200,
 html.dark .bg-gray-100 {
   background-color: #111827 !important;
+}
+
+html.dark .from-slate-50 {
+  --tw-gradient-from: #1e293b var(--tw-gradient-from-position);
+  --tw-gradient-to: rgb(30 41 59 / 0) var(--tw-gradient-to-position);
+  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+}
+
+html.dark .to-white {
+  --tw-gradient-to: #1e293b var(--tw-gradient-to-position);
 }
 
 html.dark .text-slate-900,
 html.dark .text-gray-900 {
   color: #f8fafc !important;
+}
+
+html.dark .text-blue-700 {
+  color: #93c5fd !important;
 }
 
 html.dark .text-slate-800,
@@ -422,24 +438,6 @@ img,
 svg {
   display: block;
   max-width: 100%;
-}
-
-[data-reveal] {
-  opacity: 0;
-  transform: translateY(20px);
-  transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-[data-reveal].is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  [data-reveal] {
-    transition: none;
-    transform: none;
-  }
 }
 
 a,

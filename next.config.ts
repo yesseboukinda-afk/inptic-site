@@ -1,5 +1,12 @@
 import type { NextConfig } from 'next';
 import { SITE_IMAGE_SLOTS } from './lib/site-content';
+import { PUBLIC_CACHE_20_MINUTES } from './lib/public-cache';
+
+const publicAssetSources = [
+  '/:file.:extension(avif|gif|ico|jpeg|jpg|png|svg|webp|mp4|webm)',
+  ...['backlinks', 'connexion', 'formations', 'icons', 'institut', 'partages', 'partners', 'payment', 'rh']
+    .map((folder) => `/${folder}/:path*.:extension(avif|gif|ico|jpeg|jpg|png|svg|webp|mp4|webm)`),
+];
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -54,6 +61,10 @@ const nextConfig: NextConfig = {
           { key: 'X-XSS-Protection', value: '1; mode=block' },
         ],
       },
+      ...publicAssetSources.map((source) => ({
+        source,
+        headers: [{ key: 'Cache-Control', value: PUBLIC_CACHE_20_MINUTES }],
+      })),
       {
         source: '/:path*',
         has: [{ type: 'header', key: 'accept', value: '.*text/html.*' }],
@@ -109,7 +120,7 @@ const nextConfig: NextConfig = {
   images: {
     qualities: [65, 70, 75],
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 30,
+    minimumCacheTTL: 1200,
   },
   typescript: {
     // build:next runs route generation and tsc before Next builds the bundle.

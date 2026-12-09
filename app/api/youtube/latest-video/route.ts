@@ -1,6 +1,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import { NextResponse } from 'next/server';
 import { DEFAULT_YOUTUBE_CHANNEL_ID } from '@/lib/youtube';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 const feedParser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '@_',
@@ -29,7 +30,7 @@ export async function GET() {
   try {
     const response = await fetch(feedUrl, {
       headers: { Accept: 'application/atom+xml' },
-      next: { revalidate: 3600 },
+      next: { revalidate: 1200 },
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
@@ -46,7 +47,7 @@ export async function GET() {
     const publishedAt = textValue(latest?.published);
 
     if (!/^[\w-]{11}$/.test(videoId) || !title) {
-      return NextResponse.json({ video: null });
+      return NextResponse.json({ video: null }, { headers: { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
     }
 
     return NextResponse.json({
@@ -56,7 +57,7 @@ export async function GET() {
         publishedAt: publishedAt || null,
         url: `https://www.youtube.com/watch?v=${videoId}`,
       },
-    });
+    }, { headers: { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
   } catch (error) {
     console.error('Impossible de charger la dernière vidéo YouTube:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json({ error: 'Impossible de charger la dernière vidéo YouTube.' }, { status: 502 });

@@ -14,6 +14,7 @@ import {
 } from '@/lib/library-file-catalog.mjs';
 import { resolveStoredFilePath } from '@/lib/localStorage';
 import { isAdminRole } from '@/lib/roles';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -30,6 +31,7 @@ function fileResponse(
   filename: string,
   download: boolean,
   onComplete?: () => Promise<void>,
+  cachePublic = false,
 ) {
   const range = request.headers.get('range');
   let start = 0;
@@ -53,7 +55,9 @@ function fileResponse(
     status = 206;
   }
 
-  const headers = new Headers(LIBRARY_NO_STORE_HEADERS);
+  const headers = new Headers(cachePublic && !download
+    ? { 'Cache-Control': PUBLIC_CACHE_20_MINUTES }
+    : LIBRARY_NO_STORE_HEADERS);
   headers.set('Content-Type', 'application/pdf');
   headers.set('Content-Length', String(end - start + 1));
   headers.set('Accept-Ranges', 'bytes');
@@ -88,6 +92,7 @@ async function serveFileCatalogBook(request: NextRequest, id: string) {
           await incrementLibraryFileDownloadCount(id);
         }
       : undefined,
+    true,
   );
 }
 
@@ -165,6 +170,7 @@ export async function GET(request: NextRequest) {
             }
           }
         : undefined,
+      book.is_public,
     );
   } catch (error) {
     if (shouldFallbackToLibraryFiles() && isLibraryDatabaseUnavailable(error)) {

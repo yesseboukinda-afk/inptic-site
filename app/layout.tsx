@@ -6,7 +6,6 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ChatBotLoader from "@/components/ChatBotLoader";
 import BackToTop from "@/components/BackToTop";
-import ScrollReveal from "@/components/ScrollReveal";
 import I18nProvider from "@/components/I18nProvider";
 import PWARegister from "@/components/PWARegister";
 import { PWAInstallProvider } from "@/components/PWAInstallProvider";
@@ -49,8 +48,6 @@ export default function RootLayout({
             <BackToTop />
 
             <ChatBotLoader />
-
-            <ScrollReveal />
 
             <CookieConsent />
           </I18nProvider>

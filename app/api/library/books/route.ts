@@ -18,6 +18,7 @@ import {
   updateLibraryFileBook,
 } from '@/lib/library-file-catalog.mjs';
 import { isSuperAdminRole } from '@/lib/roles';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -71,7 +72,7 @@ async function getFileCatalogResponse(request: NextRequest) {
     }
     const book = getLibraryFileBook(books, requestedId);
     if (!book) return NextResponse.json({ error: 'Livre introuvable.' }, { status: 404 });
-    return NextResponse.json({ book }, { headers: LIBRARY_NO_STORE_HEADERS });
+    return NextResponse.json({ book }, { headers: { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
   }
 
   const params = request.nextUrl.searchParams;
@@ -86,7 +87,7 @@ async function getFileCatalogResponse(request: NextRequest) {
     sort: params.get('sort') || (params.get('type') === 'popular' ? 'downloads' : 'date'),
     page: Number(params.get('page')) || 1,
     limit: Number(params.get('limit')) || 24,
-  }), { headers: LIBRARY_NO_STORE_HEADERS });
+  }), { headers: { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
 }
 
 export async function GET(request: NextRequest) {
@@ -145,7 +146,10 @@ export async function GET(request: NextRequest) {
         [user?.id || null, requestedId],
       );
       if (!rows[0]) return NextResponse.json({ error: 'Livre introuvable.' }, { status: 404 });
-      return NextResponse.json({ book: normalizeLibraryBook(rows[0] as Record<string, unknown>) }, { headers: LIBRARY_NO_STORE_HEADERS });
+      return NextResponse.json(
+        { book: normalizeLibraryBook(rows[0] as Record<string, unknown>) },
+        { headers: user ? LIBRARY_NO_STORE_HEADERS : { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } },
+      );
     }
     if (search) {
       values.push(`%${search}%`);
@@ -230,7 +234,7 @@ export async function GET(request: NextRequest) {
       pageCount: Math.max(1, Math.ceil(total / limit)),
       categories: facets.rows[0]?.categories || [],
       languages: facets.rows[0]?.languages || [],
-    }, { headers: LIBRARY_NO_STORE_HEADERS });
+    }, { headers: user ? LIBRARY_NO_STORE_HEADERS : { 'Cache-Control': PUBLIC_CACHE_20_MINUTES } });
   } catch (error) {
     if (shouldFallbackToLibraryFiles() && isLibraryDatabaseUnavailable(error)) {
       console.warn('[Library API] PostgreSQL is unavailable; serving the file catalog.');

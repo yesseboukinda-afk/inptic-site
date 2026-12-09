@@ -7,7 +7,7 @@ import { isAlumniRole } from '@/lib/roles';
 export const runtime = 'nodejs';
 
 async function siteAuditedPOST(request: NextRequest) {
-  let body: { email?: unknown; password?: unknown; name?: unknown };
+  let body: { email?: unknown; password?: unknown; name?: unknown; phone?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -17,6 +17,7 @@ async function siteAuditedPOST(request: NextRequest) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const password = typeof body.password === 'string' ? body.password : '';
   const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+  const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 40) : '';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 6 || password.length > 256 || !name) {
     return NextResponse.json({ error: 'Nom, adresse e-mail valide et mot de passe d’au moins 6 caractères requis.' }, { status: 400 });
   }
@@ -40,6 +41,7 @@ async function siteAuditedPOST(request: NextRequest) {
     role: 'etudiant',
     dossierValide: false,
     status: 'en_attente',
+    phone,
   };
   let result;
   try {

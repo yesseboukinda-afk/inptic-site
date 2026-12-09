@@ -91,6 +91,7 @@ export const authClient = {
           email: input.email,
           password: input.password,
           name: input.options?.data?.name || input.options?.data?.full_name || '',
+          phone: input.options?.data?.phone || '',
         });
         if (result.session) notify('SIGNED_IN', result.session);
         return { data: result, error: null };
@@ -132,6 +133,7 @@ export const authClient = {
     }): Promise<{ error: Error | null }> {
       const query = new URLSearchParams({ provider: input.provider });
       if (input.options?.audience) query.set('audience', input.options.audience);
+      if (input.options?.redirectTo) query.set('redirectTo', input.options.redirectTo);
       window.location.assign(`/api/auth/oauth?${query}`);
       return { error: null };
     },

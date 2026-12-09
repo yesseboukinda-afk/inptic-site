@@ -7,9 +7,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { resolveStoredFilePath } from '@/lib/localStorage';
 import { SITE_IMAGE_SLOTS } from '@/lib/site-content';
+import { PUBLIC_CACHE_20_MINUTES } from '@/lib/public-cache';
 
 const BUCKET = 'site-media';
-const MEDIA_CACHE_CONTROL = 'public, max-age=0, s-maxage=30, must-revalidate';
+const MEDIA_CACHE_CONTROL = PUBLIC_CACHE_20_MINUTES;
 
 type StoredSiteMedia = {
   storage_path: string;
@@ -31,7 +32,7 @@ const getCachedSiteMedia = unstable_cache(
     return rows[0] ?? null;
   },
   ['public-site-media-v1'],
-  { revalidate: 60, tags: ['site-media'] },
+  { revalidate: 1200, tags: ['site-media'] },
 );
 
 export async function GET(

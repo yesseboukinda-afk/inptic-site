@@ -15,6 +15,14 @@ async function siteAuditedGET(request: NextRequest) {
     return NextResponse.json({ error: 'Type de compte OAuth non pris en charge.' }, { status: 400 });
   }
   const audience = requestedAudience || 'candidate';
+  const requestedRedirectTo = request.nextUrl.searchParams.get('redirectTo');
+  if (requestedRedirectTo && requestedRedirectTo !== '/concours') {
+    return NextResponse.json({ error: 'Destination OAuth non prise en charge.' }, { status: 400 });
+  }
+  if (audience === 'alumni' && requestedRedirectTo) {
+    return NextResponse.json({ error: 'Destination OAuth non prise en charge pour ce compte.' }, { status: 400 });
+  }
+  const redirectTo = requestedRedirectTo || (audience === 'alumni' ? '/alumni' : '/candidat');
 
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
@@ -31,7 +39,7 @@ async function siteAuditedGET(request: NextRequest) {
   authorizationUrl.searchParams.set('scope', 'openid email profile');
 
   const response = NextResponse.redirect(authorizationUrl);
-  response.cookies.set('inptic_oauth_state', `${provider}:${state}:${audience}`, {
+  response.cookies.set('inptic_oauth_state', `${provider}:${state}:${audience}:${redirectTo}`, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'lax',

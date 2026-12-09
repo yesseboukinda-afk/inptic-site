@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getPostgresPool } from '@/lib/postgres';
 import { getAuthSiteUrl, getAuthenticatedUser, hashOpaqueToken } from '@/lib/postgres-auth';
-import { findClub } from '@/lib/clubs';
+import { findClub, findClubSubclub } from '@/lib/clubs';
 import { isSuperAdminRole } from '@/lib/roles';
 import { sendSmtpEmail } from '@/lib/smtp-email';
 
@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
     const [admins, invitations] = await Promise.all([
       getPostgresPool().query(
         `SELECT admins.user_id AS id, users.email, admins.club_slug AS "clubSlug",
+                admins.subclub_slug AS "subclubSlug",
                 COALESCE(
                   NULLIF(BTRIM(users.user_metadata->>'full_name'), ''),
                   NULLIF(BTRIM(users.user_metadata->>'name'), ''),
@@ -53,7 +54,8 @@ export async function GET(request: NextRequest) {
          ORDER BY lower(users.email)`,
       ),
       getPostgresPool().query(
-        `SELECT id, invited_email AS email, club_slug AS "clubSlug", expires_at AS "expiresAt"
+        `SELECT id, invited_email AS email, club_slug AS "clubSlug",
+                subclub_slug AS "subclubSlug", expires_at AS "expiresAt"
          FROM public.club_admin_invitations
          WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > NOW()
          ORDER BY created_at DESC`,
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
   const auth = await requireSuperAdmin(request);
   if (auth.response || !auth.user) return auth.response;
 
-  let body: { email?: unknown; clubSlug?: unknown };
+  let body: { email?: unknown; clubSlug?: unknown; subclubSlug?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -81,8 +83,11 @@ export async function POST(request: NextRequest) {
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const club = findClub(body.clubSlug);
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !club) {
-    return NextResponse.json({ error: 'Adresse e-mail ou club invalide.' }, { status: 400 });
+  const subclubSlug = typeof body.subclubSlug === 'string' && body.subclubSlug ? body.subclubSlug : null;
+  const subclub = subclubSlug ? findClubSubclub(body.clubSlug, subclubSlug) : undefined;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !club ||
+      (body.subclubSlug !== undefined && body.subclubSlug !== null && !subclub)) {
+    return NextResponse.json({ error: 'Adresse e-mail, club ou sous-club invalide.' }, { status: 400 });
   }
 
   const token = randomBytes(32).toString('hex');
@@ -92,7 +97,7 @@ export async function POST(request: NextRequest) {
   try {
     await client.query('BEGIN');
     const existing = await client.query(
-      `SELECT admins.club_slug AS "clubSlug"
+      `SELECT admins.club_slug AS "clubSlug", admins.subclub_slug AS "subclubSlug"
        FROM public.club_admins AS admins
        JOIN public.app_users AS users ON users.id = admins.user_id
        WHERE lower(users.email) = $1
@@ -102,9 +107,11 @@ export async function POST(request: NextRequest) {
     if (existing.rows[0]) {
       await client.query('ROLLBACK');
       return NextResponse.json(
-        { error: existing.rows[0].clubSlug === club.slug
-          ? 'Cette personne est déjà administratrice de ce club.'
-          : 'Cette personne est déjà administratrice d’un autre club. Réaffectez-la depuis la liste des administrateurs.' },
+        { error: existing.rows[0].clubSlug === club.slug && existing.rows[0].subclubSlug === subclubSlug
+          ? 'Cette personne est déjà administratrice de cette affectation.'
+          : existing.rows[0].clubSlug === club.slug
+            ? 'Cette personne est déjà administratrice d’une autre partie de ce club. Réaffectez-la depuis la liste des administrateurs.'
+            : 'Cette personne est déjà administratrice d’un autre club. Réaffectez-la depuis la liste des administrateurs.' },
         { status: 409 },
       );
     }
@@ -118,10 +125,10 @@ export async function POST(request: NextRequest) {
     );
     const inserted = await client.query(
       `INSERT INTO public.club_admin_invitations
-         (invited_email, club_slug, token_hash, invited_by, expires_at)
-       VALUES ($1, $2, $3, $4, NOW() + INTERVAL '7 days')
+         (invited_email, club_slug, subclub_slug, token_hash, invited_by, expires_at)
+       VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '7 days')
        RETURNING id`,
-      [email, club.slug, hashOpaqueToken(token), auth.user.id],
+      [email, club.slug, subclubSlug, hashOpaqueToken(token), auth.user.id],
     );
     invitationId = inserted.rows[0].id;
     await client.query('COMMIT');
@@ -138,14 +145,15 @@ export async function POST(request: NextRequest) {
 
   try {
     const inviteUrl = new URL(`/clubs/invitation?token=${encodeURIComponent(token)}`, getAuthSiteUrl(request));
-    const safeClubName = club.name.replace(/[&<>"']/g, (character) => ({
+    const assignmentName = `${club.name}${subclub ? ` — ${subclub.name}` : ''}`;
+    const safeAssignmentName = assignmentName.replace(/[&<>"']/g, (character) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
     })[character] || character);
     await sendSmtpEmail({
       to: email,
-      subject: `Invitation à administrer le club ${club.name}`,
-      text: `Vous êtes invité(e) à administrer le club ${club.name}. Acceptez l’invitation dans les 7 jours : ${inviteUrl}`,
-      html: `<p>Vous êtes invité(e) à administrer le club <strong>${safeClubName}</strong>.</p><p><a href="${inviteUrl}">Accepter l’invitation</a></p><p>Ce lien est valable 7 jours et ne peut être utilisé qu’une seule fois.</p>`,
+      subject: `Invitation à administrer ${assignmentName}`,
+      text: `Vous êtes invité(e) à administrer ${assignmentName}. Acceptez l’invitation dans les 7 jours : ${inviteUrl}`,
+      html: `<p>Vous êtes invité(e) à administrer <strong>${safeAssignmentName}</strong>.</p><p><a href="${inviteUrl}">Accepter l’invitation</a></p><p>Ce lien est valable 7 jours et ne peut être utilisé qu’une seule fois.</p>`,
     });
     return NextResponse.json({ success: true }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
@@ -165,7 +173,7 @@ export async function PATCH(request: NextRequest) {
   const auth = await requireSuperAdmin(request);
   if (auth.response) return auth.response;
 
-  let body: { userId?: unknown; clubSlug?: unknown };
+  let body: { userId?: unknown; clubSlug?: unknown; subclubSlug?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -173,18 +181,21 @@ export async function PATCH(request: NextRequest) {
   }
   const userId = typeof body.userId === 'string' ? body.userId : '';
   const club = findClub(body.clubSlug);
-  if (!UUID_PATTERN.test(userId) || !club) {
-    return NextResponse.json({ error: 'Administrateur ou club invalide.' }, { status: 400 });
+  const subclubSlug = typeof body.subclubSlug === 'string' && body.subclubSlug ? body.subclubSlug : null;
+  const subclub = subclubSlug ? findClubSubclub(body.clubSlug, subclubSlug) : undefined;
+  if (!UUID_PATTERN.test(userId) || !club ||
+      (body.subclubSlug !== undefined && body.subclubSlug !== null && !subclub)) {
+    return NextResponse.json({ error: 'Administrateur, club ou sous-club invalide.' }, { status: 400 });
   }
 
   const client = await getPostgresPool().connect();
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `UPDATE public.club_admins SET club_slug = $2
+      `UPDATE public.club_admins SET club_slug = $2, subclub_slug = $3
        WHERE user_id = $1
-       RETURNING user_id AS id, club_slug AS "clubSlug"`,
-      [userId, club.slug],
+       RETURNING user_id AS id, club_slug AS "clubSlug", subclub_slug AS "subclubSlug"`,
+      [userId, club.slug, subclubSlug],
     );
     if (!rows[0]) {
       await client.query('ROLLBACK');
@@ -192,12 +203,15 @@ export async function PATCH(request: NextRequest) {
     }
     await client.query(
       `UPDATE public.app_users
-       SET user_metadata = jsonb_set(user_metadata, '{clubSlug}', to_jsonb($2::text), TRUE),
+       SET user_metadata = jsonb_set(
+             jsonb_set(user_metadata, '{clubSlug}', to_jsonb($2::text), TRUE),
+             '{subclubSlug}', COALESCE(to_jsonb($3::text), 'null'::jsonb), TRUE
+           ),
            updated_at = NOW()
        WHERE id = $1
          AND role IN ('admin', 'administrateur', 'administrator')
          AND lower(COALESCE(user_metadata->>'service', user_metadata->>'department', '')) = 'clubs'`,
-      [userId, club.slug],
+      [userId, club.slug, subclubSlug],
     );
     await client.query('COMMIT');
     return NextResponse.json({ admin: rows[0] }, { headers: { 'Cache-Control': 'no-store' } });
@@ -233,7 +247,7 @@ export async function DELETE(request: NextRequest) {
       }
       await client.query(
         `UPDATE public.app_users
-         SET user_metadata = user_metadata - 'clubSlug' - 'service' - 'department',
+         SET user_metadata = user_metadata - 'clubSlug' - 'subclubSlug' - 'service' - 'department',
              updated_at = NOW()
          WHERE id = $1
            AND role IN ('admin', 'administrateur', 'administrator')

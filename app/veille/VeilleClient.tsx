@@ -13,6 +13,7 @@ export default function VeilleClient() {
   const [accessToken, setAccessToken] = useState('');
   const [canViewReputation, setCanViewReputation] = useState(false);
   const [checkingAccess, setCheckingAccess] = useState(true);
+  const [activeView, setActiveView] = useState<'it' | 'reputation'>('it');
 
   useEffect(() => {
     let active = true;
@@ -54,10 +55,59 @@ export default function VeilleClient() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <div className="grid items-start gap-8 xl:grid-cols-2">
+        {canViewReputation && (
+          <div
+            role="tablist"
+            aria-label="Choisir une veille"
+            className="mx-auto mb-6 flex w-fit max-w-full rounded-xl border border-slate-200 bg-white p-1 shadow-sm"
+          >
+            <button
+              id="veille-it-tab"
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'it'}
+              aria-controls="veille-it-panel"
+              onClick={() => setActiveView('it')}
+              className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${
+                activeView === 'it'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              Veille IT &amp; IA
+            </button>
+            <button
+              id="veille-reputation-tab"
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'reputation'}
+              aria-controls="veille-reputation-panel"
+              onClick={() => setActiveView('reputation')}
+              className={`rounded-lg px-4 py-2.5 text-sm font-bold transition ${
+                activeView === 'reputation'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+            >
+              E-réputation
+            </button>
+          </div>
+        )}
+
+        {canViewReputation ? (
+          <div
+            id={activeView === 'reputation' ? 'veille-reputation-panel' : 'veille-it-panel'}
+            role="tabpanel"
+            aria-labelledby={activeView === 'reputation' ? 'veille-reputation-tab' : 'veille-it-tab'}
+            tabIndex={0}
+          >
+            {activeView === 'reputation'
+              ? <EReputationDashboard accessToken={accessToken} />
+              : <TechVeilleFeed accessToken={accessToken} />}
+          </div>
+        ) : (
           <TechVeilleFeed accessToken={accessToken} />
-          {canViewReputation && <EReputationDashboard accessToken={accessToken} />}
-        </div>
+        )}
       </div>
     </main>
   );

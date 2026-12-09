@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -33,6 +33,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { authClient } from '@/lib/auth-client';
 import { canAccessStaffService, isStaffOrAdminUser } from '@/lib/roles';
+import GoogleAuthButton from '@/components/GoogleAuthButton';
 import { ConcoursAttachment, ConcoursItem, ConcoursStatus } from '@/types/concours';
 import DeleteButton from '@/components/DeleteButton';
 import TranslatedText from '@/components/TranslatedText';
@@ -62,6 +63,9 @@ export default function ConcoursPage() {
   const [preRegistrationSaving, setPreRegistrationSaving] = useState(false);
   const [preRegistrationMessage, setPreRegistrationMessage] = useState('');
   const [preRegistrationError, setPreRegistrationError] = useState('');
+  const [registrationForm, setRegistrationForm] = useState({ name: '', email: '', phone: '', password: '' });
+  const [registrationSubmitting, setRegistrationSubmitting] = useState(false);
+  const [registrationMode, setRegistrationMode] = useState<'signup' | 'login'>('signup');
   const [showPreRegistrations, setShowPreRegistrations] = useState(false);
   const [preRegistrations, setPreRegistrations] = useState<Array<{ id: string; full_name: string; email: string; phone: string; concours_slug: string; created_at: string }>>([]);
   const [preRegistrationsLoading, setPreRegistrationsLoading] = useState(false);
@@ -152,9 +156,9 @@ export default function ConcoursPage() {
     return () => window.removeEventListener('auth-state-changed', syncCandidate);
   }, []);
 
-  const handlePreRegistration = async () => {
-    if (!candidate?.email) {
-      router.push('/candidat');
+  const handlePreRegistration = useCallback(async (candidateProfile: Record<string, any> | null = candidate) => {
+    if (!candidateProfile?.email) {
+      setPreRegistrationError('Connectez-vous ou créez un compte candidat avant de vous inscrire.');
       return;
     }
     setPreRegistrationSaving(true);
@@ -179,16 +183,16 @@ export default function ConcoursPage() {
         },
         body: JSON.stringify({
           concoursSlug: currentConcours.slug,
-          fullName: candidate.name || '',
-          phone: candidate.phone || '',
+          fullName: candidateProfile.name || '',
+          phone: candidateProfile.phone || '',
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Préinscription impossible.');
       const updatedCandidate: Record<string, any> = {
-        ...candidate,
+        ...candidateProfile,
         admissionWorkflow: {
-          ...candidate.admissionWorkflow,
+          ...candidateProfile.admissionWorkflow,
           preRegistration: {
             concoursSlug: currentConcours.slug,
             concoursTitle: currentConcours.title,
@@ -227,7 +231,95 @@ export default function ConcoursPage() {
     } finally {
       setPreRegistrationSaving(false);
     }
+  }, [candidate, currentConcours, router]);
+
+  const handleQuickRegistration = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!currentConcours) return;
+    setRegistrationSubmitting(true);
+    setPreRegistrationError('');
+    setPreRegistrationMessage('');
+    try {
+      if (registrationMode === 'login') {
+        const { data, error } = await authClient.auth.signInWithPassword({
+          email: registrationForm.email.trim(),
+          password: registrationForm.password,
+        });
+        if (error) throw error;
+        if (!data.user) throw new Error('Connexion impossible. Vérifiez vos identifiants.');
+        await handlePreRegistration({
+          email: data.user.email || registrationForm.email.trim(),
+          name: String(data.user.user_metadata.full_name || data.user.user_metadata.name || ''),
+          phone: String(data.user.user_metadata.phone || ''),
+        });
+        return;
+      }
+
+      const { data, error } = await authClient.auth.signUp({
+        email: registrationForm.email.trim(),
+        password: registrationForm.password,
+        options: {
+          data: {
+            name: registrationForm.name.trim(),
+            full_name: registrationForm.name.trim(),
+            phone: registrationForm.phone.trim(),
+            role: 'etudiant',
+          },
+        },
+      });
+      if (error) throw error;
+      if (!data.session || !data.user) {
+        throw new Error('Le compte n’a pas pu être ouvert. Vérifiez vos informations et réessayez.');
+      }
+
+      await handlePreRegistration({
+        email: data.user.email || registrationForm.email.trim(),
+        name: registrationForm.name.trim(),
+        phone: registrationForm.phone.trim(),
+        role: 'etudiant',
+      });
+    } catch (error) {
+      setPreRegistrationError(error instanceof Error ? error.message : 'Inscription impossible.');
+    } finally {
+      setRegistrationSubmitting(false);
+    }
   };
+
+  const handleGoogleRegistration = async () => {
+    setPreRegistrationError('');
+    const { error } = await authClient.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: '/concours' },
+    });
+    if (error) setPreRegistrationError(error.message || 'La connexion avec Google a échoué.');
+  };
+
+  const oauthRegistrationStarted = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('oauth') !== 'success') {
+      const authError = params.get('authError');
+      if (authError) setPreRegistrationError('La connexion avec Google a échoué. Réessayez.');
+      return;
+    }
+    if (!currentConcours || oauthRegistrationStarted.current) return;
+
+    oauthRegistrationStarted.current = true;
+    void authClient.auth.getSession().then(({ data, error }) => {
+      const user = data.session?.user;
+      if (error || !user?.email) {
+        setPreRegistrationError('La session Google est introuvable. Connectez-vous puis réessayez.');
+        return;
+      }
+      const profile = {
+        email: user.email,
+        name: String(user.user_metadata.full_name || user.user_metadata.name || ''),
+        phone: String(user.user_metadata.phone || ''),
+      };
+      setCandidate(profile);
+      void handlePreRegistration(profile);
+    });
+  }, [currentConcours, handlePreRegistration]);
 
   const handleShowPreRegistrations = async () => {
     setShowPreRegistrations(true);
@@ -629,7 +721,7 @@ export default function ConcoursPage() {
       {!loading && (
         <section id="inscription" className="container-x px-4 pt-6 md:px-0">
           {sessionToggleError && <p role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{sessionToggleError}</p>}
-          <div className="flex flex-col gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Inscription au concours</p>
               <h2 className="mt-1 text-lg font-black text-slate-900">
@@ -637,7 +729,9 @@ export default function ConcoursPage() {
               </h2>
               <p className="mt-1 text-sm text-slate-600">
                 {currentConcours
-                  ? 'Préinscrivez-vous en un clic avec votre compte. Vous pourrez compléter votre dossier plus tard.'
+                  ? candidate?.email
+                    ? 'Inscrivez-vous à cette session en un clic. Vous pourrez compléter votre dossier plus tard.'
+                    : 'Créez un compte candidat ou continuez avec Google. Votre préinscription sera enregistrée automatiquement.'
                   : 'Les préinscriptions ne sont pas ouvertes pour le moment. Consultez les annonces ci-dessous pour connaître les prochaines sessions.'}
               </p>
               {preRegistrationMessage && <p role="status" className="mt-2 text-sm font-medium text-emerald-800">{preRegistrationMessage}</p>}
@@ -650,15 +744,103 @@ export default function ConcoursPage() {
               >
                 Continuer mon dossier
               </Link>
-            ) : (
-              currentConcours ? <button
+            ) : currentConcours && candidate?.email ? (
+              <button
                 type="button"
                 disabled={preRegistrationSaving}
-                onClick={() => candidate?.email ? void handlePreRegistration() : router.push('/candidat')}
-                className="inline-flex shrink-0 items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
+                onClick={() => void handlePreRegistration(candidate)}
+                className="inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
               >
-                {preRegistrationSaving ? 'Enregistrement…' : candidate?.email ? 'Me préinscrire' : 'Se connecter pour se préinscrire'}
-              </button> : <span className="inline-flex shrink-0 items-center justify-center rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-600">
+                {preRegistrationSaving ? 'Enregistrement…' : 'S’inscrire au concours'}
+              </button>
+            ) : currentConcours ? (
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.7fr)]">
+                <form onSubmit={handleQuickRegistration} className="grid gap-3 sm:grid-cols-2">
+                  {registrationMode === 'signup' && (
+                    <>
+                      <label className="text-sm font-semibold text-slate-700">
+                        Nom complet
+                        <input
+                          type="text"
+                          autoComplete="name"
+                          required
+                          maxLength={120}
+                          value={registrationForm.name}
+                          onChange={(event) => setRegistrationForm({ ...registrationForm, name: event.target.value })}
+                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                        />
+                      </label>
+                      <label className="text-sm font-semibold text-slate-700">
+                        Téléphone
+                        <input
+                          type="tel"
+                          autoComplete="tel"
+                          required
+                          maxLength={40}
+                          value={registrationForm.phone}
+                          onChange={(event) => setRegistrationForm({ ...registrationForm, phone: event.target.value })}
+                          className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                        />
+                      </label>
+                    </>
+                  )}
+                  <label className="text-sm font-semibold text-slate-700">
+                    Adresse e-mail
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={registrationForm.email}
+                      onChange={(event) => setRegistrationForm({ ...registrationForm, email: event.target.value })}
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                    />
+                  </label>
+                  <label className="text-sm font-semibold text-slate-700">
+                    Mot de passe
+                    <input
+                      type="password"
+                        autoComplete={registrationMode === 'signup' ? 'new-password' : 'current-password'}
+                      required
+                      minLength={6}
+                      maxLength={256}
+                      value={registrationForm.password}
+                      onChange={(event) => setRegistrationForm({ ...registrationForm, password: event.target.value })}
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={registrationSubmitting || preRegistrationSaving}
+                    className="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
+                  >
+                    {registrationSubmitting || preRegistrationSaving
+                      ? registrationMode === 'signup' ? 'Inscription…' : 'Connexion…'
+                      : registrationMode === 'signup' ? 'S’inscrire au concours' : 'Se connecter et s’inscrire'}
+                  </button>
+                </form>
+                <div className="flex flex-col justify-center">
+                  <GoogleAuthButton
+                    onClick={() => void handleGoogleRegistration()}
+                    separatorLabel="ou"
+                    ariaLabel="Continuer avec Google pour s’inscrire au concours"
+                    buttonLabel="Continuer avec Google"
+                    disabled={registrationSubmitting || preRegistrationSaving}
+                  />
+                  <p className="mt-3 text-center text-sm text-slate-600">
+                    {registrationMode === 'signup' ? 'Vous avez déjà un compte ?' : 'Vous n’avez pas encore de compte ?'}{' '}
+                    <button
+                      type="button"
+                      onClick={() => setRegistrationMode(registrationMode === 'signup' ? 'login' : 'signup')}
+                      disabled={registrationSubmitting || preRegistrationSaving}
+                      className="font-semibold text-blue-700 underline"
+                    >
+                      {registrationMode === 'signup' ? 'Connectez-vous' : 'Créez-en un'}
+                    </button>.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-600">
                 Inscriptions fermées
               </span>
             )}
