@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, KeyRound, LogIn, UserPlus } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, LogIn } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { translateAuthError } from '@/lib/authMessages';
 import { getRolePath, getStaffRole, isAlumniRole, isDirectorRole, isRHRole, isSuperAdminRole, normalizeRole } from '@/lib/roles';
@@ -11,25 +11,22 @@ import { getCandidateJourneyPath } from '@/lib/admissionsWorkflow';
 import StatusAnimation from '@/components/StatusAnimation';
 import useDarkTheme from '@/components/useDarkTheme';
 import GoogleAuthButton from '@/components/GoogleAuthButton';
+import type { ConcoursItem } from '@/types/concours';
+import { getCurrentAdmissionConcours } from '@/lib/admissionsWorkflow';
 
 const generateDossierNumber = () => `INPTIC-${new Date().getFullYear()}-${String(Date.now()).slice(-6)}`;
 
-const addNotification = (
-  notifications: Array<{ id: string; message: string; type: string; createdAt: string }> | undefined,
-  message: string,
-  type: string = 'info'
-) => {
-  const nextNotifications = Array.isArray(notifications) ? notifications : [];
-  return [
-    {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      message,
-      type,
-      createdAt: new Date().toISOString(),
-    },
-    ...nextNotifications,
-  ];
-};
+function formatAdmissionDate(value: string | null | undefined, locale: string) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Africa/Libreville',
+  }).format(date);
+}
 
 const readLocalProfiles = () => {
   try {
@@ -134,17 +131,42 @@ const buildAuthProfile = (user: any, fallbackName = 'Étudiant') => {
 };
 
 export default function Candidat() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const router = useRouter();
   const isDarkTheme = useDarkTheme();
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot'>('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [mode, setMode] = useState<'login' | 'forgot'>('login');
+  const [form, setForm] = useState({ email: '', password: '' });
   const [msg, setMsg] = useState('');
+  const [admissionSession, setAdmissionSession] = useState<ConcoursItem | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
   const [isLoginPasswordVisible, setIsLoginPasswordVisible] = useState(false);
-  const [isSignupPasswordVisible, setIsSignupPasswordVisible] = useState(false);
   const [showLoginSuccess, setShowLoginSuccess] = useState(false);
   const loginNavigationTimer = useRef<number | null>(null);
   const isPasswordLoginInProgress = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadAdmissionSession = async () => {
+      try {
+        const response = await fetch('/api/concours', { cache: 'no-store' });
+        const payload = await response.json().catch(() => null);
+        if (!response.ok || !Array.isArray(payload?.data)) return;
+        if (active) {
+          setAdmissionSession(getCurrentAdmissionConcours(payload.data as ConcoursItem[]));
+        }
+      } catch {
+        if (active) setAdmissionSession(null);
+      } finally {
+        if (active) setSessionLoading(false);
+      }
+    };
+
+    void loadAdmissionSession();
+    return () => {
+      active = false;
+    };
+  }, [t]);
 
   const navigateAfterLogin = (destination: string, method: 'push' | 'replace', animate: boolean) => {
     isPasswordLoginInProgress.current = false;
@@ -290,7 +312,7 @@ export default function Candidat() {
       const isDirector = isDirectorRole(normalizedRole);
       const profile = {
         email: user?.email || form.email,
-        name: user?.user_metadata?.full_name || user?.user_metadata?.name || form.name || 'Étudiant',
+        name: user?.user_metadata?.full_name || user?.user_metadata?.name || 'Étudiant',
         phone: user?.user_metadata?.phone || '',
         niveau: user?.user_metadata?.niveau || '',
         parcours: user?.user_metadata?.parcours || '',
@@ -431,89 +453,6 @@ export default function Candidat() {
       : 'Si un compte vérifié existe avec cette adresse, un lien de récupération sera envoyé.');
   }
 
-  async function handleSignup(e: React.FormEvent) {
-    e.preventDefault();
-
-    if (!form.name || !form.email || !form.password) {
-      setMsg('Veuillez remplir tous les champs pour vous inscrire au concours.');
-      return;
-    }
-
-    try {
-      const { data, error } = await authClient.auth.signUp({
-        email: form.email,
-        password: form.password,
-        options: {
-          data: {
-            name: form.name,
-            role: 'etudiant',
-            dossierValide: false,
-            status: 'en_attente',
-          },
-        },
-      });
-
-      if (error) {
-        throw error;
-      }
-
-      if (!data.session) {
-        throw new Error('Le compte a été créé, mais la session de connexion n’a pas pu être ouverte. Connectez-vous pour continuer.');
-      }
-
-      if (!data.user) {
-        throw new Error('Compte utilisateur absent de la réponse d’inscription.');
-      }
-
-      const profile = {
-        email: data.user?.email || form.email,
-        name: form.name,
-        phone: '',
-        niveau: '',
-        parcours: '',
-        promotion: '',
-        etablissement: '',
-        annee: '',
-        specialite: '',
-        bio: '',
-        diplome: '',
-        photo: '',
-        documents: [],
-        dossierValide: false,
-        status: 'inscription',
-        dossierStep: 'inscription',
-        dossierNumero: generateDossierNumber(),
-        filiere: '',
-        notifications: addNotification([], 'Votre inscription au concours a bien été enregistrée. Complétez maintenant votre dossier pour finaliser votre candidature.', 'info'),
-        role: 'etudiant',
-      };
-
-      const existingProfiles = JSON.parse(localStorage.getItem('inptic_users') || '[]');
-      const nextProfiles = existingProfiles.some((entry: { email?: string }) => entry.email === profile.email)
-        ? existingProfiles.map((entry: { email?: string }) => (entry.email === profile.email ? { ...entry, ...profile, role: 'etudiant' } : entry))
-        : [...existingProfiles, { ...profile, role: 'etudiant' }];
-      localStorage.setItem('inptic_users', JSON.stringify(nextProfiles));
-      localStorage.setItem('inptic_user', JSON.stringify(profile));
-      window.dispatchEvent(new Event('auth-state-changed'));
-
-      const profileResponse = await fetch('/api/candidat/profile', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(profile),
-      });
-      if (!profileResponse.ok) {
-        const result = await profileResponse.json().catch(() => ({}));
-        throw new Error(result.error || 'Le profil candidat n’a pas pu être sauvegardé.');
-      }
-
-      setMsg('Compte candidat créé et connecté. Complétez maintenant votre dossier de candidature.');
-      navigateAfterLogin(getCandidateDestination(profile), 'push', true);
-    } catch (error) {
-      const message = error instanceof Error ? translateAuthError(error.message, t) : t('auth.genericError');
-      setMsg(message);
-    }
-  }
-
   return (
     <main
       className="candidate-login-background min-h-screen bg-cover bg-center bg-fixed px-4 py-12"
@@ -548,59 +487,72 @@ export default function Candidat() {
             {t('candidate.intro')}
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row md:flex-col md:items-stretch">
-            <button
-              type="button"
-              onClick={() => setMode('login')}
-              aria-label="Je me connecte"
-              className={`mobile-icon-action min-w-0 flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                mode === 'login' ? 'bg-white text-blue-700' : 'bg-blue-500/20 text-white border border-blue-300/30'
-              }`}
-            >
-              <LogIn size={18} aria-hidden="true" />
-              <span className="btn-label">{t('common.login')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('signup')}
-              aria-label={t('candidate.joinExam')}
-              className={`mobile-icon-action min-w-0 flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                mode === 'signup' ? 'bg-white text-blue-700' : 'bg-blue-500/20 text-white border border-blue-300/30'
-              }`}
-            >
-              <UserPlus size={18} aria-hidden="true" />
-              <span className="btn-label">{t('candidate.joinExam')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('forgot')}
-              aria-label={t('candidate.forgot')}
-              className={`mobile-icon-action min-w-0 flex-1 rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                mode === 'forgot' ? 'bg-white text-blue-700' : 'bg-blue-500/20 text-white border border-blue-300/30'
-              }`}
-            >
-              <KeyRound size={18} aria-hidden="true" />
-              <span className="btn-label">{t('candidate.forgot')}</span>
-            </button>
-          </div>
-
           <div className="mt-8 rounded-2xl border border-white/15 bg-slate-950/15 p-4">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-100">{t('candidate.session')}</p>
-            <p className="mt-2 text-lg font-bold">2026-2027</p>
-            <p className="mt-1 text-sm text-blue-50">{t('candidate.openUntil')}</p>
+            {sessionLoading ? (
+              <p className="mt-2 text-sm text-blue-50">{t('candidate.loadingSession')}</p>
+            ) : admissionSession ? (
+              <>
+                <p className="mt-2 text-lg font-bold">
+                  {t('candidate.sessionYear', {
+                    start: admissionSession.sessionYear,
+                    end: admissionSession.sessionYear + 1,
+                  })}
+                </p>
+                <p className="mt-1 text-sm text-blue-50">
+                  {(() => {
+                    const locale = i18n.resolvedLanguage || i18n.language;
+                    const start = formatAdmissionDate(admissionSession.calendar.registrationStart, locale);
+                    const end = formatAdmissionDate(admissionSession.calendar.registrationEnd, locale);
+                    if (start && end) return t('candidate.openUntil', { start, end });
+                    if (start) return t('candidate.openFrom', { start });
+                    if (end) return t('candidate.openTo', { end });
+                    return t('candidate.openDatesUnknown');
+                  })()}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2 text-sm text-blue-50">{t('candidate.noOpenSession')}</p>
+            )}
           </div>
 
-          <ol className="mt-6 space-y-3 text-sm text-blue-50">
-            <li className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white font-bold text-blue-700">1</span>{t('candidate.createAccount')}</li>
-            <li className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 font-bold text-white">2</span>Préinscription au concours</li>
-            <li className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 font-bold text-white">3</span>Formulaire et pièces justificatives</li>
-            <li className="flex items-center gap-3"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 font-bold text-white">4</span>Paiement des frais de dossier</li>
-          </ol>
         </section>
 
-        <section className="flex items-center">
-          {mode === 'login' ? (
-            <form onSubmit={login} className="w-full rounded-2xl border border-white/30 bg-white/10 p-6 shadow-xl backdrop-blur-xl">
+        <section className="flex flex-col items-center justify-center">
+          {mode === 'forgot' ? (
+            <form onSubmit={requestPasswordReset} className="w-full rounded-2xl border border-white/30 bg-white/10 p-6 shadow-xl backdrop-blur-xl">
+              <h2 className="text-2xl font-bold text-slate-900">{t('candidate.recoverTitle')}</h2>
+              <p className="mt-2 text-sm text-slate-500">{t('candidate.recoverText')}</p>
+
+              <input
+                required
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder={t('candidate.email')}
+                className="mt-6 w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+
+              <button
+                type="submit"
+                aria-label="Envoyer le lien de récupération"
+                className="mobile-icon-action mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700"
+              >
+                <KeyRound size={18} aria-hidden="true" />
+                <span className="btn-label">Envoyer le lien</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMode('login')}
+                className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900"
+              >
+                Retour à la connexion
+              </button>
+            </form>
+          ) : (
+            <div className="w-full">
+              <form onSubmit={login} className="w-full rounded-2xl border border-white/30 bg-white/10 p-6 shadow-xl backdrop-blur-xl">
               <h2 className="text-2xl font-bold text-slate-900">{t('candidate.login')}</h2>
               <p className="mt-2 text-sm text-slate-500">{t('candidate.accountAccess')}</p>
 
@@ -648,103 +600,15 @@ export default function Candidat() {
                 ariaLabel={t('candidate.socialLogin', { provider: 'Google' })}
               />
 
+              </form>
               <button
                 type="button"
                 onClick={() => setMode('forgot')}
-                className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900"
+                className="mt-4 inline-flex items-center text-sm font-semibold text-white underline decoration-2 underline-offset-4 drop-shadow-md transition hover:text-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 {t('candidate.forgotQuestion')}
               </button>
-            </form>
-          ) : mode === 'forgot' ? (
-            <form onSubmit={requestPasswordReset} className="w-full rounded-2xl border border-white/30 bg-white/10 p-6 shadow-xl backdrop-blur-xl">
-              <h2 className="text-2xl font-bold text-slate-900">{t('candidate.recoverTitle')}</h2>
-              <p className="mt-2 text-sm text-slate-500">{t('candidate.recoverText')}</p>
-
-              <input
-                required
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder={t('candidate.email')}
-                className="mt-6 w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-
-              <button
-                type="submit"
-                aria-label="Envoyer le lien de récupération"
-                className="mobile-icon-action mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700"
-              >
-                <KeyRound size={18} aria-hidden="true" />
-                <span className="btn-label">Envoyer le lien</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMode('login')}
-                className="mt-4 text-sm font-semibold text-blue-700 hover:text-blue-900"
-              >
-                Retour à la connexion
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleSignup} className="w-full rounded-2xl border border-white/30 bg-white/10 p-6 shadow-xl backdrop-blur-xl">
-              <h2 className="text-2xl font-bold text-slate-900">{t('candidate.signupTitle')}</h2>
-              <p className="mt-2 text-sm text-slate-500">{t('candidate.signupText')}</p>
-
-              <input
-                required
-                type="text"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t('candidate.fullName')}
-                className="mt-6 w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-
-              <input
-                required
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder={t('candidate.email')}
-                className="mt-3 w-full rounded-xl border border-slate-200 p-3 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              />
-
-              <div className="relative mt-3">
-                <input
-                  required
-                  type={isSignupPasswordVisible ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  placeholder={t('candidate.passwordCreate')}
-                  className="w-full rounded-xl border border-slate-200 p-3 pr-12 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                />
-                <button
-                  type="button"
-                  onClick={() => setIsSignupPasswordVisible((visible) => !visible)}
-                  aria-label={isSignupPasswordVisible ? t('candidate.hidePassword') : t('candidate.showPassword')}
-                  title={isSignupPasswordVisible ? t('candidate.hidePassword') : t('candidate.showPassword')}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-500 transition hover:text-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-                >
-                  {isSignupPasswordVisible ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
-                </button>
-              </div>
-
-              <button
-                type="submit"
-                aria-label={t('candidate.joinExam')}
-                className="mobile-icon-action mt-5 w-full rounded-xl bg-blue-600 px-4 py-3 font-semibold text-white transition hover:bg-blue-700"
-              >
-                <UserPlus size={18} aria-hidden="true" />
-                <span className="btn-label">{t('candidate.joinExam')}</span>
-              </button>
-
-              <GoogleAuthButton
-                onClick={handleSocialAuth}
-                separatorLabel={t('candidate.or')}
-                ariaLabel={t('candidate.socialLogin', { provider: 'Google' })}
-              />
-            </form>
+            </div>
           )}
 
           {msg && (

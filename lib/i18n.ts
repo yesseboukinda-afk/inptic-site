@@ -85,6 +85,50 @@ const candidateTranslations = {
   ar: { intro: 'سجلوا الدخول للوصول إلى فضائكم. إذا كنتم ترغبون في الالتحاق بالمعهد، يمكنكم أيضًا التسجيل في المسابقة والتوجيه إلى فضاء الطالب.', joinExam: 'التسجيل في المسابقة', forgot: 'نسيت كلمة المرور', session: 'دورة التسجيل', openUntil: 'مفتوحة من 3 أغسطس إلى 18 سبتمبر 2026', createAccount: 'إنشاء حساب المترشح', completeFile: 'إكمال الملف والوثائق', followValidation: 'متابعة المصادقة عبر الإنترنت', login: 'تسجيل الدخول', accountAccess: 'الوصول إلى حساب المترشح.', email: 'البريد الإلكتروني', password: 'كلمة المرور', passwordCreate: 'إنشاء كلمة مرور', hidePassword: 'إخفاء كلمة المرور', showPassword: 'إظهار كلمة المرور', loginButton: 'تسجيل الدخول', or: 'أو', socialLogin: 'تسجيل الدخول باستخدام {{provider}}', forgotQuestion: 'نسيت كلمة المرور؟', recoverTitle: 'استعادة كلمة المرور', recoverText: 'استلم رابطًا آمنًا لتعيين كلمة مرور جديدة.', sendRecovery: 'إرسال الرابط', backLogin: 'العودة إلى تسجيل الدخول', signupTitle: 'التسجيل في المسابقة', signupText: 'أنشئ حسابك للترشح إلى المعهد.', fullName: 'الاسم الكامل' },
 };
 for (const [language, translation] of Object.entries(candidateTranslations)) Object.assign(resources[language as keyof typeof resources].translation, { candidate: translation });
+const candidateSessionTranslations = {
+  fr: {
+    sessionYear: 'Session {{start}}-{{end}}',
+    loadingSession: 'Chargement de la session…',
+    noOpenSession: 'Session d’inscription fermée.',
+    openUntil: 'Ouverte du {{start}} au {{end}}',
+    openFrom: 'Ouverte à partir du {{start}}',
+    openTo: 'Ouverte jusqu’au {{end}}',
+    openDatesUnknown: 'Les inscriptions sont ouvertes. Les dates ne sont pas précisées.',
+  },
+  en: {
+    sessionYear: 'Session {{start}}-{{end}}',
+    loadingSession: 'Loading session…',
+    noOpenSession: 'Registration session closed.',
+    openUntil: 'Open from {{start}} to {{end}}',
+    openFrom: 'Open from {{start}}',
+    openTo: 'Open until {{end}}',
+    openDatesUnknown: 'Registration is open. Dates have not been specified.',
+  },
+  zh: {
+    sessionYear: '{{start}}-{{end}}学年',
+    loadingSession: '正在加载报名期…',
+    noOpenSession: '报名期已关闭。',
+    openUntil: '报名时间：{{start}}至{{end}}',
+    openFrom: '报名自{{start}}开始',
+    openTo: '报名截止至{{end}}',
+    openDatesUnknown: '报名已开放，具体日期尚未公布。',
+  },
+  ar: {
+    sessionYear: 'دورة {{start}}-{{end}}',
+    loadingSession: 'جارٍ تحميل دورة التسجيل…',
+    noOpenSession: 'التسجيل مغلق.',
+    openUntil: 'مفتوحة من {{start}} إلى {{end}}',
+    openFrom: 'مفتوحة ابتداءً من {{start}}',
+    openTo: 'مفتوحة حتى {{end}}',
+    openDatesUnknown: 'التسجيل مفتوح، ولم تُحدد التواريخ بعد.',
+  },
+};
+for (const [language, translation] of Object.entries(candidateSessionTranslations)) {
+  const languageKey = language as keyof typeof candidateTranslations;
+  Object.assign(resources[languageKey].translation, {
+    candidate: { ...candidateTranslations[languageKey], ...translation },
+  });
+}
 Object.assign(resources.zh.translation, {
   home: {
     excellence: '卓越培训', excellenceText: '高水平课程', research: '研究', researchText: '与创新', employment: '就业', employmentText: '职业发展', campus: '校园', campusText: '生活', international: '面向', internationalText: '国际', academic: '卓越', academicText: '学术', highlights: '焦点新闻', allNews: '查看全部新闻 →', event: '活动', innovationWeek: '2025创新周', innovationText: '围绕新兴技术举办会议、工作坊和黑客松。', alumniLaunch: 'INPTIC校友平台上线', alumniText: '加入毕业生网络。', researchers: '我们的研究人员展示成果', researchersText: '研究与创新动态。', clubs: '社团与协会', clubsText: '加入学生社区。', formations: '我们的课程', allFormations: '查看全部课程 →', learnMore: '了解更多 →', diploma: '高级技术文凭 · 学士', apply: '在线申请', applyText: '创建账户、提交材料并实时跟踪申请。', start: '开始 →', agenda: '日程', openDay: '开放日', companiesForum: '企业与实习论坛', aiConference: '人工智能与社会会议', keyFigures: '关键数据', trainingCount: '课程', studentCount: '学生', teacherCount: '教师', employmentRate: '就业率', informatique: '信息技术', informatiqueText: '软件开发、系统、网络与安全。', multimedia: '视听', multimediaText: '数字创作、网站、设计与视听。', telecom: '电信', telecomText: '网络、嵌入式系统、物联网与服务。', management: '管理与信息通信技术', managementText: '项目管理、数字营销与创业。'
