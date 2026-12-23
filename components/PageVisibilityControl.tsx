@@ -12,6 +12,7 @@ export default function PageVisibilityControl() {
   const [hiddenPaths, setHiddenPaths] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState(false);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -54,6 +55,7 @@ export default function PageVisibilityControl() {
   const toggleVisibility = async () => {
     if (pending) return;
     setPending(true);
+    setActionError('');
     try {
       const response = await fetch('/api/site-visibility', {
         method: 'PATCH',
@@ -64,6 +66,8 @@ export default function PageVisibilityControl() {
       if (!response.ok) throw new Error(payload.error || 'Modification impossible.');
       setHiddenPaths(Array.isArray(payload.hiddenPaths) ? payload.hiddenPaths : []);
       window.dispatchEvent(new Event('site-visibility-changed'));
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Modification impossible.');
     } finally {
       setPending(false);
     }
@@ -73,16 +77,23 @@ export default function PageVisibilityControl() {
   if (!isSuperAdmin) return null;
 
   return (
-    <button
-      type="button"
-      onClick={() => void toggleVisibility()}
-      disabled={pending}
-      className="fixed right-4 top-20 z-[55] inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-lg transition hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
-      aria-label={isHidden ? 'Afficher cette page' : 'Masquer cette page'}
-      title={isHidden ? 'Afficher cette page aux utilisateurs' : 'Masquer cette page aux utilisateurs'}
-    >
-      {pending ? <LoaderCircle size={15} className="animate-spin" /> : isHidden ? <Eye size={15} /> : <EyeOff size={15} />}
-      {isHidden ? 'Afficher' : 'Masquer'}
-    </button>
+    <div className="fixed right-4 top-20 z-[55] flex flex-col items-end gap-2">
+      {actionError && (
+        <div role="alert" className="max-w-xs rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 shadow-lg">
+          {actionError}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={() => void toggleVisibility()}
+        disabled={pending}
+        className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 shadow-lg transition hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+        aria-label={isHidden ? 'Afficher cette page' : 'Masquer cette page'}
+        title={isHidden ? 'Afficher cette page aux utilisateurs' : 'Masquer cette page aux utilisateurs'}
+      >
+        {pending ? <LoaderCircle size={15} className="animate-spin" /> : isHidden ? <Eye size={15} /> : <EyeOff size={15} />}
+        {isHidden ? 'Afficher' : 'Masquer'}
+      </button>
+    </div>
   );
 }

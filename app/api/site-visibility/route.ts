@@ -13,8 +13,24 @@ function normalizePath(value: unknown) {
   return trimmed === '/' ? '/' : `/${trimmed.slice(1).replace(/\/+/g, '/').replace(/\/+$/, '')}`;
 }
 
+async function ensureHiddenPagesTable() {
+  const pool = getPostgresPool();
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS public.hidden_pages (
+       path TEXT PRIMARY KEY,
+       hidden_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+     )`,
+  );
+  await pool.query(
+    `CREATE INDEX IF NOT EXISTS idx_hidden_pages_hidden_at
+     ON public.hidden_pages(hidden_at DESC)`,
+  );
+}
+
 export async function GET() {
   try {
+    await ensureHiddenPagesTable();
     const { rows } = await getPostgresPool().query(
       'SELECT path FROM public.hidden_pages ORDER BY hidden_at DESC',
     );
@@ -50,6 +66,7 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
+    await ensureHiddenPagesTable();
     if (body.hidden) {
       await getPostgresPool().query(
         `INSERT INTO public.hidden_pages(path, hidden_at, updated_at)
