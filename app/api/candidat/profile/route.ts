@@ -177,10 +177,10 @@ async function siteAuditedPOST(request: NextRequest) {
       typeof existingProfile.admission_workflow === 'object'
       ? existingProfile.admission_workflow as Record<string, any>
       : {};
-    const preRegistrationResult = canManageProfiles
-      ? { rows: [] as Array<{ concours_slug: string | null; created_at: Date }> }
+      const preRegistrationResult = canManageProfiles
+        ? { rows: [] as Array<{ id: string; concours_slug: string | null; created_at: Date }> }
       : await pool.query(
-          `SELECT concours_slug, created_at
+            `SELECT id, concours_slug, created_at
            FROM public.concours_preinscriptions WHERE user_id = $1 LIMIT 1`,
           [user.id],
         );
@@ -192,6 +192,13 @@ async function siteAuditedPOST(request: NextRequest) {
             ? registeredConcours.created_at.toISOString()
             : new Date(registeredConcours.created_at).toISOString(),
           status: 'dossier_en_attente',
+          receiptReference: (() => {
+            const compactId = String(registeredConcours.id).replace(/-/g, '').toUpperCase();
+            const registrationDate = registeredConcours.created_at instanceof Date
+              ? registeredConcours.created_at
+              : new Date(registeredConcours.created_at);
+            return `PR-${registrationDate.getUTCFullYear()}-${compactId.slice(0, 8)}-${compactId.slice(-8)}`;
+          })(),
         }
       : existingWorkflow.preRegistration;
     const requestedWorkflow = payload.admissionWorkflow && typeof payload.admissionWorkflow === 'object'

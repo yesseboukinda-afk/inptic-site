@@ -54,6 +54,7 @@ export default function ConcoursPage() {
   const [concours, setConcours] = useState<ConcoursItem[]>([]);
   const [candidate, setCandidate] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(() => Date.now());
   const [activeTab, setActiveTab] = useState<'concours' | 'resultats' | 'historique'>('concours');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<string>('all');
@@ -137,7 +138,12 @@ export default function ConcoursPage() {
 
   const canManageConcours = canAccessStaffService(userRole, 'concours', userService);
   const canManagePreinscriptions = canAccessStaffService(userRole, 'preinscriptions', userService);
-  const currentConcours = useMemo(() => getCurrentAdmissionConcours(concours), [concours]);
+  const currentConcours = useMemo(() => getCurrentAdmissionConcours(concours, now), [concours, now]);
+
+  useEffect(() => {
+    const refreshClock = window.setInterval(() => setNow(Date.now()), 1_000);
+    return () => window.clearInterval(refreshClock);
+  }, []);
 
   useEffect(() => {
     const syncCandidate = () => {
@@ -189,6 +195,9 @@ export default function ConcoursPage() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || 'Préinscription impossible.');
+      const receiptReference = typeof payload.data?.reference === 'string'
+        ? payload.data.reference
+        : undefined;
       const updatedCandidate: Record<string, any> = {
         ...candidateProfile,
         admissionWorkflow: {
@@ -198,6 +207,7 @@ export default function ConcoursPage() {
             concoursTitle: currentConcours.title,
             completedAt,
             status: 'dossier_en_attente',
+            receiptReference,
           },
         },
       };
@@ -222,7 +232,7 @@ export default function ConcoursPage() {
       );
       localStorage.setItem('inptic_users', JSON.stringify(updatedUsers));
       window.dispatchEvent(new Event('auth-state-changed'));
-      setPreRegistrationMessage('Préinscription enregistrée. Votre dossier est en attente de complément.');
+      setPreRegistrationMessage('Préinscription au concours enregistrée. Vous pouvez maintenant compléter votre dossier de candidature.');
       const destinationParams = new URLSearchParams({ newsletterReminder: '1' });
       destinationParams.set('concours', currentConcours.slug);
       router.push(`/admissions/depot?${destinationParams.toString()}`);
@@ -279,7 +289,7 @@ export default function ConcoursPage() {
         role: 'etudiant',
       });
     } catch (error) {
-      setPreRegistrationError(error instanceof Error ? error.message : 'Inscription impossible.');
+      setPreRegistrationError(error instanceof Error ? error.message : 'Préinscription impossible.');
     } finally {
       setRegistrationSubmitting(false);
     }
@@ -365,7 +375,6 @@ export default function ConcoursPage() {
   };
 
   const fetchConcours = async () => {
-    setLoading(true);
     try {
       const res = await fetch('/api/concours', { cache: 'no-store' });
       const json = await res.json();
@@ -381,7 +390,7 @@ export default function ConcoursPage() {
 
   useEffect(() => {
     fetchConcours();
-    const refreshInterval = window.setInterval(() => void fetchConcours(), 30_000);
+    const refreshInterval = window.setInterval(() => void fetchConcours(), 10_000);
 
     return () => {
       window.clearInterval(refreshInterval);
@@ -549,7 +558,7 @@ export default function ConcoursPage() {
     }
 
     if (formRegStart && formRegEnd && new Date(formRegStart) > new Date(formRegEnd)) {
-      setFormError('La date de clôture des inscriptions doit être postérieure à la date d’ouverture.');
+      setFormError('La date de clôture des préinscriptions doit être postérieure à la date d’ouverture.');
       return;
     }
 
@@ -684,7 +693,7 @@ export default function ConcoursPage() {
               <div className="flex items-center gap-3">
                 <Lock size={18} className="text-cyan-400" />
                 <span className="text-sm font-semibold text-cyan-200">
-                  Mode gestionnaire activé ({userRole || 'Admin'})
+                  Mode gestionnaire  ({userRole || 'Admin'})
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -721,16 +730,23 @@ export default function ConcoursPage() {
       {!loading && (
         <section id="inscription" className="container-x px-4 pt-6 md:px-0">
           {sessionToggleError && <p role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{sessionToggleError}</p>}
-          <div className="flex flex-col gap-4 rounded-2xl border border-blue-200 bg-blue-50 p-5">
+          <div
+            aria-live="polite"
+            className={`flex flex-col gap-4 rounded-2xl border p-5 ${
+              currentConcours
+                ? 'border-blue-200 bg-blue-50'
+                : 'border-amber-200 bg-amber-50'
+            }`}
+          >
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Inscription au concours</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-blue-700">Préinscription au concours</p>
               <h2 className="mt-1 text-lg font-black text-slate-900">
                 {currentConcours ? currentConcours.title : 'Aucune session ouverte actuellement'}
               </h2>
               <p className="mt-1 text-sm text-slate-600">
                 {currentConcours
                   ? candidate?.email
-                    ? 'Inscrivez-vous à cette session en un clic. Vous pourrez compléter votre dossier plus tard.'
+                    ? 'Préinscrivez-vous à cette session en un clic. Vous pourrez ensuite compléter votre dossier de candidature.'
                     : 'Créez un compte candidat ou continuez avec Google. Votre préinscription sera enregistrée automatiquement.'
                   : 'Les préinscriptions ne sont pas ouvertes pour le moment. Consultez les annonces ci-dessous pour connaître les prochaines sessions.'}
               </p>
@@ -751,7 +767,7 @@ export default function ConcoursPage() {
                 onClick={() => void handlePreRegistration(candidate)}
                 className="inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60"
               >
-                {preRegistrationSaving ? 'Enregistrement…' : 'S’inscrire au concours'}
+                {preRegistrationSaving ? 'Préinscription…' : 'Se préinscrire au concours'}
               </button>
             ) : currentConcours ? (
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.7fr)]">
@@ -814,15 +830,15 @@ export default function ConcoursPage() {
                     className="inline-flex items-center justify-center rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-2"
                   >
                     {registrationSubmitting || preRegistrationSaving
-                      ? registrationMode === 'signup' ? 'Inscription…' : 'Connexion…'
-                      : registrationMode === 'signup' ? 'S’inscrire au concours' : 'Se connecter et s’inscrire'}
+                      ? registrationMode === 'signup' ? 'Création du compte…' : 'Connexion…'
+                      : registrationMode === 'signup' ? 'Se préinscrire au concours' : 'Se connecter et se préinscrire'}
                   </button>
                 </form>
                 <div className="flex flex-col justify-center">
                   <GoogleAuthButton
                     onClick={() => void handleGoogleRegistration()}
                     separatorLabel="ou"
-                    ariaLabel="Continuer avec Google pour s’inscrire au concours"
+                    ariaLabel="Continuer avec Google pour se préinscrire au concours"
                     buttonLabel="Continuer avec Google"
                     disabled={registrationSubmitting || preRegistrationSaving}
                   />
@@ -841,7 +857,7 @@ export default function ConcoursPage() {
               </div>
             ) : (
               <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-600">
-                Inscriptions fermées
+                Préinscriptions fermées
               </span>
             )}
           </div>
@@ -1089,7 +1105,7 @@ export default function ConcoursPage() {
                     <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
                       {item.calendar?.registrationStart && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400">Ouverture inscriptions :</span>
+                          <span className="text-slate-400">Ouverture préinscriptions :</span>
                           <span className="font-semibold text-slate-800">
                             {new Date(item.calendar.registrationStart).toLocaleDateString('fr-FR')}
                           </span>
@@ -1097,7 +1113,7 @@ export default function ConcoursPage() {
                       )}
                       {item.calendar?.registrationEnd && (
                         <div className="flex items-center justify-between">
-                          <span className="text-slate-400">Date limite dépôt :</span>
+                          <span className="text-slate-400">Clôture préinscriptions :</span>
                           <span className="font-semibold text-slate-800">
                             {new Date(item.calendar.registrationEnd).toLocaleDateString('fr-FR')}
                           </span>
@@ -1234,7 +1250,7 @@ export default function ConcoursPage() {
             <div className="mt-5 grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs sm:grid-cols-2">
               {selectedConcours.calendar?.registrationStart && (
                 <div>
-                  <span className="text-slate-400">Ouverture inscriptions</span>
+                  <span className="text-slate-400">Ouverture préinscriptions</span>
                   <p className="font-semibold text-slate-800">
                     {new Date(selectedConcours.calendar.registrationStart).toLocaleDateString('fr-FR')}
                   </p>
@@ -1242,7 +1258,7 @@ export default function ConcoursPage() {
               )}
               {selectedConcours.calendar?.registrationEnd && (
                 <div>
-                  <span className="text-slate-400">Clôture inscriptions</span>
+                  <span className="text-slate-400">Clôture préinscriptions</span>
                   <p className="font-semibold text-slate-800">
                     {new Date(selectedConcours.calendar.registrationEnd).toLocaleDateString('fr-FR')}
                   </p>
@@ -1422,7 +1438,12 @@ export default function ConcoursPage() {
                   <tbody className="divide-y divide-slate-100">
                     {preRegistrations.map((candidate) => (
                       <tr key={candidate.id}>
-                        <td className="py-3 pr-4 font-semibold text-slate-900">{candidate.full_name}</td>
+                        <td className="py-3 pr-4 font-semibold text-slate-900">
+                          {candidate.full_name}
+                          <span className="mt-1 block font-mono text-[11px] font-bold text-blue-700">
+                            PR-{new Date(candidate.created_at).getUTCFullYear()}-{candidate.id.replace(/-/g, '').slice(0, 8).toUpperCase()}-{candidate.id.replace(/-/g, '').slice(-8).toUpperCase()}
+                          </span>
+                        </td>
                         <td className="py-3 pr-4 text-slate-600"><a href={`mailto:${candidate.email}`} className="block hover:text-blue-700">{candidate.email}</a><a href={`tel:${candidate.phone}`} className="mt-1 block text-xs hover:text-blue-700">{candidate.phone}</a></td>
                         <td className="py-3 pr-4 text-slate-600">{concours.find((item) => item.slug === candidate.concours_slug)?.title || candidate.concours_slug}</td>
                         <td className="py-3 text-slate-600">{new Date(candidate.created_at).toLocaleDateString('fr-FR')}</td>
@@ -1500,7 +1521,7 @@ export default function ConcoursPage() {
                     onChange={(e) => setFormStatus(e.target.value as ConcoursStatus)}
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs focus:border-blue-500 focus:outline-none"
                   >
-                    <option value="en_cours">En cours (inscriptions)</option>
+                    <option value="en_cours">En cours (préinscriptions)</option>
                     <option value="a_venir">À venir</option>
                     <option value="termine">Terminé (archive)</option>
                   </select>
@@ -1520,7 +1541,7 @@ export default function ConcoursPage() {
 
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">Début inscriptions</label>
+                  <label className="block text-xs font-bold text-slate-700">Début préinscriptions</label>
                   <input
                     type="date"
                     value={formRegStart}
@@ -1529,7 +1550,7 @@ export default function ConcoursPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700">Clôture inscriptions</label>
+                  <label className="block text-xs font-bold text-slate-700">Clôture préinscriptions</label>
                   <input
                     type="date"
                     value={formRegEnd}

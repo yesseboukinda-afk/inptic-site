@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
-  const secret = process.env.NEWSLETTER_CRON_SECRET;
+  const secret = process.env.NEWSLETTER_CRON_SECRET || process.env.CRON_SECRET;
   if (!secret) {
     return NextResponse.json(
       { error: 'La clé de planification de la newsletter n’est pas configurée.' },

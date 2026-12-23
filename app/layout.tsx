@@ -10,6 +10,7 @@ import I18nProvider from "@/components/I18nProvider";
 import PWARegister from "@/components/PWARegister";
 import { PWAInstallProvider } from "@/components/PWAInstallProvider";
 import CookieConsent from "@/components/CookieConsent";
+import PageVisibilityControl from "@/components/PageVisibilityControl";
 
 export const metadata = {
   title:
@@ -40,6 +41,7 @@ export default function RootLayout({
             <PWARegister />
 
             <Header />
+            <PageVisibilityControl />
 
             {children}
 

@@ -40,27 +40,10 @@ const INITIAL_TECH_NEWS: TechItem[] = [
   },
 ];
 
-function getSocialIcon(network: 'whatsapp' | 'facebook' | 'linkedin' | 'x') {
-  if (network === 'whatsapp' || network === 'facebook' || network === 'linkedin') {
-    return <img src={`/partages/${network}.svg`} alt="" className="h-4 w-4" />;
-  }
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true">
-      <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.744l7.73-8.835L1.254 2.25H8.08l4.257 5.63 5.907-5.63Zm-1.161 17.52h1.833L7.084 4.126H5.117Z" />
-    </svg>
-  );
-}
-
 export default function TechVeilleFeed({ accessToken }: { accessToken: string }) {
   const [news, setNews] = useState<TechItem[]>(INITIAL_TECH_NEWS);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [publishingId, setPublishingId] = useState<string | null>(null);
-  const [selectedNetworks, setSelectedNetworks] = useState({
-    whatsapp: true,
-    facebook: true,
-    linkedin: true,
-    x: true,
-  });
   const [successMsg, setSuccessMsg] = useState('');
   const [publishError, setPublishError] = useState('');
   const [isFetchingLive, setIsFetchingLive] = useState(true);
@@ -115,10 +98,6 @@ export default function TechVeilleFeed({ accessToken }: { accessToken: string })
     return () => clearInterval(timer);
   }, [news.length]);
 
-  const toggleNetwork = (net: keyof typeof selectedNetworks) => {
-    setSelectedNetworks((prev) => ({ ...prev, [net]: !prev[net] }));
-  };
-
   const handlePublishAndBroadcast = async (item: TechItem) => {
     if (!accessToken) {
       setPublishError('Votre session a expiré. Reconnectez-vous avant de publier.');
@@ -131,15 +110,6 @@ export default function TechVeilleFeed({ accessToken }: { accessToken: string })
 
     const coverLine = item.coverImage ? `\n\nImage de couverture : ${item.coverImage}` : '';
     const formattedPost = ` [VEILLE IT & IA - INPTIC GABON]\n\n${item.title}\n\n Résumé : ${item.summary}\n\n Source officielle : ${item.url}\n\n#INPTIC #Gabon #Tech #IA #Innovation #Digital${coverLine}`;
-    const activeNetworks = (Object.keys(selectedNetworks) as (keyof typeof selectedNetworks)[])
-      .filter((network) => selectedNetworks[network]);
-    const shareWindows: Partial<Record<keyof typeof selectedNetworks, Window | null>> = {};
-
-    // Open share windows in the click handler so browsers do not block them after the API request.
-    for (const network of activeNetworks) {
-      shareWindows[network] = window.open('about:blank', '_blank');
-    }
-
     try {
       const response = await fetch('/api/news', {
         method: 'POST',
@@ -162,38 +132,14 @@ export default function TechVeilleFeed({ accessToken }: { accessToken: string })
 
       const slug = result.data?.slug;
       if (!slug) throw new Error('La publication a été enregistrée, mais son lien public est introuvable.');
-      const publicationUrl = `${window.location.origin}/actualites#${encodeURIComponent(item.id)}`;
-      const shareText = `${formattedPost}\n\n${publicationUrl}`;
       try {
-        await navigator.clipboard.writeText(shareText);
+        await navigator.clipboard.writeText(formattedPost);
       } catch {
         // Clipboard access can be unavailable outside a secure context.
       }
-
-      const shareUrls = {
-        whatsapp: `https://wa.me/?text=${encodeURIComponent(shareText)}`,
-        facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(publicationUrl)}`,
-        linkedin: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(publicationUrl)}`,
-        x: `https://twitter.com/intent/tweet?text=${encodeURIComponent(formattedPost)}&url=${encodeURIComponent(publicationUrl)}`,
-      };
-      const blockedNetworks: string[] = [];
-      for (const network of activeNetworks) {
-        const shareWindow = shareWindows[network];
-        if (!shareWindow || shareWindow.closed) {
-          blockedNetworks.push(network);
-          continue;
-        }
-        shareWindow.location.href = shareUrls[network];
-        shareWindow.opener = null;
-      }
-
-      const blockedMessage = blockedNetworks.length > 0
-        ? ` Fenêtres bloquées (${blockedNetworks.join(', ')}); autorisez les popups pour les ouvrir.`
-        : '';
-      setSuccessMsg(`Publication enregistrée sur Actualités. Les partages sont prêts; confirmez-les sur chaque réseau.${blockedMessage}`);
+      setSuccessMsg('Publication enregistrée sur la page Actualités.');
       setTimeout(() => setSuccessMsg(''), 10000);
     } catch (error) {
-      Object.values(shareWindows).forEach((shareWindow) => shareWindow?.close());
       setPublishError(error instanceof Error ? error.message : 'La publication a échoué.');
     } finally {
       setPublishingId(null);
@@ -338,39 +284,8 @@ export default function TechVeilleFeed({ accessToken }: { accessToken: string })
         </article>
 
         <div className="mt-3 rounded-xl border border-white/10 bg-white/5 p-3">
-          <div className="flex flex-col gap-2">
-            <div>
-              <p className="text-[10px] font-bold text-blue-50">Publication destinée à la page Actualités</p>
-              <p className="mt-0.5 text-[9px] leading-relaxed text-blue-100/60">Les annonces institutionnelles restent séparées dans la page Annonces.</p>
-            </div>
-            <div role="group" aria-label="Sélectionner les réseaux de partage" className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2">
-              {(
-                [
-                  ['whatsapp', 'WhatsApp'],
-                  ['facebook', 'Facebook'],
-                  ['linkedin', 'LinkedIn'],
-                  ['x', 'X (Twitter)'],
-                ] as const
-              ).map(([net, label]) => (
-                <button
-                  key={net}
-                  type="button"
-                  onClick={() => toggleNetwork(net)}
-                  title={`${selectedNetworks[net] ? 'Désactiver' : 'Activer'} le partage sur ${label}`}
-                  aria-label={`Partager sur ${label}`}
-                  aria-pressed={selectedNetworks[net]}
-                  className={`inline-flex h-7 items-center justify-center gap-1 rounded-lg border px-2 text-[9px] font-semibold transition ${
-                    selectedNetworks[net]
-                      ? 'border-white bg-white text-emerald-700 shadow-sm'
-                      : 'border-white/15 bg-white/5 text-blue-100/60 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {getSocialIcon(net)}
-                  <span>{label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="text-[10px] font-bold text-blue-50">Publication destinée à la page Actualités</p>
+          <p className="mt-0.5 text-[9px] leading-relaxed text-blue-100/60">Les annonces institutionnelles restent séparées dans la page Annonces.</p>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

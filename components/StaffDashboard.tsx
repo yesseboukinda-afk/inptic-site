@@ -1,6 +1,6 @@
 'use client';
 
-import { CalendarDays, ChevronRight, FileCheck2, FileText, Folder, Image as ImageIcon, LogOut, Plus, Upload, Users, ClipboardList, CheckCircle2, X, Eye, Bell, Award, FolderOpen, ArrowLeft, RefreshCw } from 'lucide-react';
+import { CalendarDays, ChevronRight, FileCheck2, FileText, Folder, Image as ImageIcon, LogOut, Plus, Upload, Users, ClipboardList, CheckCircle2, X, Eye, Bell, Award, FolderOpen, ArrowLeft, RefreshCw, Download, TableProperties } from 'lucide-react';
 import { ChangeEvent, useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { canAccessStaffService, getRolePath, isSuperAdminRole } from '@/lib/roles';
@@ -64,6 +64,15 @@ type Department = {
   id: string;
   name: string;
   chefEmail: string;
+};
+
+type PreRegistration = {
+  id: string;
+  concours_slug: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  created_at: string;
 };
 
 type DossierStatusFilter = 'pending' | 'validated' | 'refused' | 'all';
@@ -214,11 +223,49 @@ function getDossierStatus(student: Student): Exclude<DossierStatusFilter, 'all'>
   return 'pending';
 }
 
+function escapeExcelXml(value: unknown) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function downloadExcelRows(fileName: string, sheetName: string, rows: unknown[][]) {
+  const tableRows = rows.map((row) => (
+    `<Row>${row.map((value) => `<Cell><Data ss:Type="String">${escapeExcelXml(value)}</Data></Cell>`).join('')}</Row>`
+  ));
+  const workbook = `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Header"><Font ss:Bold="1"/></Style>
+ </Styles>
+ <Worksheet ss:Name="${escapeExcelXml(sheetName)}">
+  <Table>${tableRows.join('')}</Table>
+ </Worksheet>
+</Workbook>`;
+  const blob = new Blob([workbook], { type: 'application/vnd.ms-excel;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName.endsWith('.xls') ? fileName : `${fileName}.xls`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
 export default function StaffDashboard({ role }: { role: Role }) {
   const router = useRouter();
   const { t } = useTranslation();
 
   const [students, setStudents] = useState<Student[]>([]);
+  const [preRegistrations, setPreRegistrations] = useState<PreRegistration[]>([]);
   const [selectedEmail, setSelectedEmail] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [department, setDepartment] = useState(departments[0]);
@@ -231,7 +278,7 @@ export default function StaffDashboard({ role }: { role: Role }) {
   const [profilesError, setProfilesError] = useState('');
   const [profilesLoading, setProfilesLoading] = useState(true);
   const [file, setFile] = useState<File | null>(null);
-  const [activeTab, setActiveTab] = useState<'dossiers' | 'documents' | 'quota'>('dossiers');
+  const [activeTab, setActiveTab] = useState<'dossiers' | 'documents' | 'quota' | 'listes'>('dossiers');
   const [viewingDocument, setViewingDocument] = useState<{ name: string; url: string; type: string } | null>(null);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
   const [selectedFiliere, setSelectedFiliere] = useState('all');
@@ -330,6 +377,26 @@ export default function StaffDashboard({ role }: { role: Role }) {
   }, [profilesRefreshKey, role]);
 
   useEffect(() => {
+    if (role !== 'scolarite') return;
+    const controller = new AbortController();
+    void fetch('/api/concours/preinscriptions', {
+      cache: 'no-store',
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Impossible de charger les préinscriptions.');
+        setPreRegistrations(Array.isArray(data.data) ? data.data : []);
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof Error && error.name === 'AbortError')) {
+          setProfilesError(error instanceof Error ? error.message : 'Impossible de charger les préinscriptions.');
+        }
+      });
+    return () => controller.abort();
+  }, [role, profilesRefreshKey]);
+
+  useEffect(() => {
     if (role !== 'scolarite' || activeTab !== 'dossiers') return;
 
     const refreshWhenVisible = () => {
@@ -400,6 +467,53 @@ export default function StaffDashboard({ role }: { role: Role }) {
     })),
     [statusFilteredDossiers],
   );
+
+  const candidateExportRows = (items: Student[]) => [
+    ['Nom', 'Prénoms', 'E-mail', 'Téléphone', 'Filières', 'Numéro dossier', 'Statut', 'Nationalité', 'Baccalauréat', 'Année du bac'],
+    ...items.map((student) => [
+      student.candidatureData?.nom || '',
+      student.candidatureData?.prenoms || student.name || '',
+      student.email,
+      student.phone || student.candidatureData?.telephone1 || '',
+      getStudentFilieres(student).join(' | '),
+      student.dossierNumero || '',
+      getDossierStatus(student) === 'validated' ? 'Admis / validé' : getDossierStatus(student) === 'refused' ? 'Non admis / refusé' : 'En attente',
+      student.candidatureData?.nationalite === 'gabonaise'
+        ? 'Gabonaise'
+        : student.candidatureData?.nationaliteAutre || '',
+      student.candidatureData?.baccalaureat || '',
+      student.candidatureData?.anneeBac || '',
+    ]),
+  ];
+
+  const exportCandidates = (items: Student[], label: string) => {
+    downloadExcelRows(`candidats-${label}-${new Date().toISOString().slice(0, 10)}.xls`, 'Candidats', candidateExportRows(items));
+  };
+
+  const filiereChoices = useMemo(
+    () => Array.from(new Set([
+      ...students.flatMap((student) => getStudentFilieres(student)),
+      ...preRegistrations.map(() => ''),
+    ].filter(Boolean))).sort((first, second) => first.localeCompare(second, 'fr')),
+    [students, preRegistrations],
+  );
+
+  const exportPreRegistrations = () => {
+    downloadExcelRows(
+      `preinscriptions-${new Date().toISOString().slice(0, 10)}.xls`,
+      'Préinscriptions',
+      [
+        ['Nom complet', 'E-mail', 'Téléphone', 'Concours', 'Date de préinscription'],
+        ...preRegistrations.map((item) => [
+          item.full_name,
+          item.email,
+          item.phone,
+          item.concours_slug,
+          item.created_at ? new Date(item.created_at).toLocaleDateString('fr-FR') : '',
+        ]),
+      ],
+    );
+  };
 
   async function updateStudentStatus(studentEmail: string, decision: 'valide' | 'refuse') {
     const status: Student['status'] = decision === 'valide' ? 'valide' : 'refuse';
@@ -760,6 +874,15 @@ export default function StaffDashboard({ role }: { role: Role }) {
           <div>
             {/* Onglets Scolarité */}
             <div className="flex gap-2 border-b border-slate-200 pb-4 mb-6">
+              <button
+                onClick={() => setActiveTab('listes')}
+                className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                  activeTab === 'listes' ? 'bg-blue-600 text-white shadow' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <TableProperties size={15} />
+                <span>Listes et exports Excel</span>
+              </button>
               <button
                 onClick={() => setActiveTab('dossiers')}
                 className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
@@ -1182,6 +1305,63 @@ export default function StaffDashboard({ role }: { role: Role }) {
                     )}
                   </>
                 )}
+              </div>
+            )}
+
+            {activeTab === 'listes' && (
+              <div className="space-y-5">
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h2 className="text-lg font-black text-slate-900">Listes générales Excel</h2>
+                      <p className="mt-1 text-xs text-slate-500">Exportez les candidats, les préinscrits ou les résultats d’admission.</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <button type="button" onClick={() => exportCandidates(students, 'general')} className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50">
+                      <span><span className="block text-sm font-black">Tous les candidats</span><span className="mt-1 block text-xs text-slate-500">{students.length} dossier(s)</span></span>
+                      <Download size={18} className="text-blue-700" />
+                    </button>
+                    <button type="button" onClick={exportPreRegistrations} className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-left hover:border-blue-300 hover:bg-blue-50">
+                      <span><span className="block text-sm font-black">Préinscrits</span><span className="mt-1 block text-xs text-slate-500">{preRegistrations.length} préinscription(s)</span></span>
+                      <Download size={18} className="text-blue-700" />
+                    </button>
+                    <button type="button" onClick={() => exportCandidates(students.filter((student) => getDossierStatus(student) === 'validated'), 'admis')} className="flex items-center justify-between rounded-xl border border-emerald-200 p-4 text-left hover:bg-emerald-50">
+                      <span><span className="block text-sm font-black text-emerald-800">Admis</span><span className="mt-1 block text-xs text-slate-500">{dossierStatusCounts.validated} candidat(s)</span></span>
+                      <Download size={18} className="text-emerald-700" />
+                    </button>
+                    <button type="button" onClick={() => exportCandidates(students.filter((student) => getDossierStatus(student) === 'refused'), 'non-admis')} className="flex items-center justify-between rounded-xl border border-red-200 p-4 text-left hover:bg-red-50">
+                      <span><span className="block text-sm font-black text-red-800">Non admis / refusés</span><span className="mt-1 block text-xs text-slate-500">{dossierStatusCounts.refused} candidat(s)</span></span>
+                      <Download size={18} className="text-red-700" />
+                    </button>
+                  </div>
+                </section>
+
+                <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                  <h2 className="text-lg font-black text-slate-900">Exports par filière</h2>
+                  <p className="mt-1 text-xs text-slate-500">Chaque bouton génère un fichier Excel contenant les candidats de la filière choisie.</p>
+                  {filiereChoices.length === 0 ? (
+                    <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Aucune filière trouvée dans les dossiers chargés.</p>
+                  ) : (
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {filiereChoices.map((filiere) => {
+                        const candidates = students.filter((student) => getStudentFilieres(student).includes(filiere));
+                        const safeName = filiere.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'filiere';
+                        return (
+                          <button
+                            key={filiere}
+                            type="button"
+                            onClick={() => exportCandidates(candidates, safeName)}
+                            className="flex items-center justify-between rounded-xl border border-slate-200 p-4 text-left hover:border-violet-300 hover:bg-violet-50"
+                          >
+                            <span className="min-w-0 pr-3"><span className="block text-sm font-bold text-slate-900">{filiere}</span><span className="mt-1 block text-xs text-slate-500">{candidates.length} candidat(s)</span></span>
+                            <Download size={18} className="shrink-0 text-violet-700" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
               </div>
             )}
 

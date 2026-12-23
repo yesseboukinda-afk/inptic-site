@@ -186,7 +186,7 @@ export default function HomePageClient({ youtubeChannelId }: { youtubeChannelId:
               {t('home.applyText')}
             </p>
             <a
-              href="/candidat"
+              href="/concours"
               className="inline-block mt-6 bg-blue-600 px-5 py-3 rounded-lg"
             >
               {t('home.start')}

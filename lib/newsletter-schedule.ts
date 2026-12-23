@@ -1,6 +1,14 @@
 const NEWSLETTER_TIME_ZONE = 'Africa/Libreville';
 
-export function getLibrevilleWeek(now, completedWeek = false) {
+export type LibrevilleWeek = {
+  weekOf: string;
+  start: Date;
+  end: Date;
+  isFriday: boolean;
+  isScheduledTime: boolean;
+};
+
+export function getLibrevilleWeek(now: Date, completedWeek = false): LibrevilleWeek {
   const dateParts = new Intl.DateTimeFormat('en-CA', {
     timeZone: NEWSLETTER_TIME_ZONE,
     year: 'numeric',
@@ -11,7 +19,8 @@ export function getLibrevilleWeek(now, completedWeek = false) {
     minute: '2-digit',
     hourCycle: 'h23',
   }).formatToParts(now);
-  const part = (type) => dateParts.find((item) => item.type === type)?.value || '';
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    dateParts.find((item) => item.type === type)?.value || '';
   const year = Number(part('year'));
   const month = Number(part('month'));
   const day = Number(part('day'));
@@ -31,7 +40,9 @@ export function getLibrevilleWeek(now, completedWeek = false) {
     String(mondayUtc.getUTCMonth() + 1).padStart(2, '0'),
     String(mondayUtc.getUTCDate()).padStart(2, '0'),
   ].join('-');
-  const fridayEnd = new Date(mondayUtc.getTime() + 4 * 24 * 60 * 60 * 1000 + 23 * 60 * 60 * 1000 - 1);
+  const fridayEnd = new Date(
+    mondayUtc.getTime() + 4 * 24 * 60 * 60 * 1000 + 23 * 60 * 60 * 1000 - 1,
+  );
 
   return {
     weekOf,

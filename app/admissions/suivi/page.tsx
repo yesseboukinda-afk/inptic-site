@@ -76,6 +76,7 @@ type CandidateProfile = {
     preRegistration?: {
       concoursSlug?: string;
       completedAt?: string;
+      receiptReference?: string;
     };
     applicationCompletedAt?: string;
     payment?: {
@@ -103,6 +104,7 @@ export default function Suivi() {
   const [loadError, setLoadError] = useState('');
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   const [showQuittanceModal, setShowQuittanceModal] = useState(false);
+  const [showPreRegistrationCoupon, setShowPreRegistrationCoupon] = useState(false);
   const [viewingDocument, setViewingDocument] = useState<ProfileDocument | null>(null);
 
   useEffect(() => {
@@ -279,7 +281,9 @@ export default function Suivi() {
     },
     {
       title: 'Préinscription au concours',
-      description: isPreRegistered ? `Enregistrée${profile.admissionWorkflow?.preRegistration?.completedAt ? ` le ${new Date(profile.admissionWorkflow.preRegistration.completedAt).toLocaleDateString('fr-GA')}` : ''}` : 'À effectuer lorsque la session est ouverte',
+      description: isPreRegistered
+        ? `Enregistrée${profile.admissionWorkflow?.preRegistration?.completedAt ? ` le ${new Date(profile.admissionWorkflow.preRegistration.completedAt).toLocaleDateString('fr-GA')}` : ''}${profile.admissionWorkflow?.preRegistration?.receiptReference ? ` — Réf. ${profile.admissionWorkflow.preRegistration.receiptReference}` : ''}`
+        : 'À effectuer lorsque la session est ouverte',
       state: isPreRegistered ? 'done' : 'upcoming',
     },
     {
@@ -304,6 +308,10 @@ export default function Suivi() {
   const siteUrl = typeof window !== 'undefined' ? window.location.origin : (process.env.NEXT_PUBLIC_SITE_URL || 'https://inptic.ga');
   const verificationUrl = `${siteUrl}/quittance/${profile.paymentReference || profile.paymentTransactionId || 'OFFICIEL'}`;
   const quittanceQrSvg = generateQRCodeSVG(verificationUrl, { size: 160 });
+  const preRegistrationReceipt = profile.admissionWorkflow?.preRegistration?.receiptReference;
+  const preRegistrationQrSvg = preRegistrationReceipt
+    ? generateQRCodeSVG(`${siteUrl}/concours?reference=${encodeURIComponent(preRegistrationReceipt)}`, { size: 150 })
+    : '';
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 pb-20">
@@ -361,6 +369,24 @@ export default function Suivi() {
             </div>
           </div>
         </div>
+
+        {isPreRegistered && preRegistrationReceipt && (
+          <div className="flex flex-col gap-3 rounded-3xl border border-emerald-200 bg-emerald-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">Preuve de préinscription</p>
+              <p className="mt-1 font-mono text-base font-black text-emerald-950">{preRegistrationReceipt}</p>
+              <p className="mt-1 text-xs text-emerald-800">Conservez ce numéro pour toute demande auprès de la Scolarité.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPreRegistrationCoupon(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700"
+            >
+              <Printer size={16} />
+              Voir / télécharger le coupon
+            </button>
+          </div>
+        )}
 
         <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-5 flex flex-col gap-1 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -533,6 +559,80 @@ export default function Suivi() {
           </div>
         )}
       </section>
+
+      {showPreRegistrationCoupon && preRegistrationReceipt && (
+        <div className="fixed inset-0 z-[65] flex items-center justify-center overflow-y-auto bg-slate-950/80 p-3 backdrop-blur-sm sm:p-6">
+          <style>{`
+            @media print {
+              body * { visibility: hidden !important; }
+              #pre-registration-coupon, #pre-registration-coupon * { visibility: visible !important; }
+              #pre-registration-coupon { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; }
+            }
+          `}</style>
+          <section id="pre-registration-coupon" className="my-4 w-full max-w-xl rounded-3xl bg-white p-5 shadow-2xl sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-blue-700">INPTIC Gabon</p>
+                <h2 className="mt-1 text-xl font-black text-slate-950">Coupon de préinscription</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPreRegistrationCoupon(false)}
+                aria-label="Fermer"
+                className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 print:hidden"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="mt-5 rounded-2xl border-4 border-slate-900 p-5 text-slate-900">
+              <div className="border-b-2 border-slate-900 pb-4 text-center">
+                <p className="text-xs font-bold uppercase tracking-widest text-blue-900">République Gabonaise</p>
+                <p className="mt-1 text-lg font-black">CONFIRMATION DE PRÉINSCRIPTION</p>
+              </div>
+              <div className="mt-5 grid gap-4 sm:grid-cols-[1fr_150px]">
+                <dl className="space-y-2 text-sm">
+                  <div>
+                    <dt className="text-xs text-slate-500">Candidat</dt>
+                    <dd className="font-black">{profile.name || profile.email}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-slate-500">E-mail</dt>
+                    <dd className="break-all font-semibold">{profile.email}</dd>
+                  </div>
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3">
+                    <dt className="text-xs font-bold text-emerald-800">Numéro unique de préinscription</dt>
+                    <dd className="mt-1 break-all font-mono text-base font-black text-emerald-950">{preRegistrationReceipt}</dd>
+                  </div>
+                </dl>
+                {preRegistrationQrSvg && (
+                  <div
+                    className="mx-auto h-[150px] w-[150px] rounded-xl border border-slate-200 bg-white p-2"
+                    dangerouslySetInnerHTML={{ __html: preRegistrationQrSvg }}
+                  />
+                )}
+              </div>
+              <p className="mt-5 text-center text-xs text-slate-600">
+                Préinscription enregistrée le{' '}
+                {profile.admissionWorkflow?.preRegistration?.completedAt
+                  ? new Date(profile.admissionWorkflow.preRegistration.completedAt).toLocaleString('fr-FR')
+                  : '—'}
+              </p>
+            </div>
+
+            <div className="mt-5 flex justify-end print:hidden">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-bold text-white hover:bg-blue-700"
+              >
+                <Printer size={16} />
+                Imprimer / télécharger en PDF
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       {/* ── MODAL DIALOGUE D'AFFICHAGE DE LA QUITTANCE OFFICIELLE INPTIC ── */}
       {showQuittanceModal && (

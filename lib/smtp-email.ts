@@ -1,5 +1,6 @@
 import 'server-only';
 import nodemailer from 'nodemailer';
+import type { Attachment } from 'nodemailer/lib/mailer';
 
 const DEFAULT_FROM = 'INPTIC <inptic@inptic-ga.org>';
 
@@ -35,6 +36,7 @@ export async function sendSmtpEmail(message: {
   html: string;
   text?: string;
   headers?: Record<string, string>;
+  attachments?: Attachment[];
 }) {
   const config = getSmtpConfig();
   if (!config) {
@@ -59,6 +61,7 @@ export async function sendSmtpEmail(message: {
       html: message.html,
       text: message.text,
       headers: message.headers,
+      attachments: message.attachments,
     });
     return { messageId: result.messageId };
   } finally {

@@ -3,7 +3,7 @@ import { getPostgresPool } from '@/lib/postgres';
 import { isSmtpEmailConfigured, sendSmtpEmail } from '@/lib/smtp-email';
 import { RSS_SOURCES } from '@/lib/techVeilleSources';
 import { fetchTechNewsFromSource, type TechNewsItem } from '@/lib/tech-veille';
-import { getLibrevilleWeek } from '@/lib/newsletter-schedule.mjs';
+import { getLibrevilleWeek } from '@/lib/newsletter-schedule';
 
 const NEWSLETTER_TIME_ZONE = 'Africa/Libreville';
 const DIGEST_REGIONS = ['Gabon', 'Afrique', 'Asie', 'Europe', 'Inde', 'International'] as const;

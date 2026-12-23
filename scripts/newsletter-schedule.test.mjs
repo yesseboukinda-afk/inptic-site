@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getLibrevilleWeek } from '../lib/newsletter-schedule.mjs';
+import { getLibrevilleWeek } from '../lib/newsletter-schedule.ts';
 
 test('only opens the send window on Friday at exactly 17:00 Libreville time', () => {
   const before = getLibrevilleWeek(new Date('2026-11-27T15:59:00.000Z'));

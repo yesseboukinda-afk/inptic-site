@@ -16,6 +16,7 @@ import { authClient } from '@/lib/auth-client';
 import {
   canAccessStaffService,
   isSuperAdminRole,
+  isCommunicationRole,
   normalizeStaffService,
   normalizeRole,
   serviceAssignmentForRole,
@@ -105,6 +106,7 @@ export default function Header() {
   const [desktopNavigationVisible, setDesktopNavigationVisible] = useState(false);
   const [desktopNavigationCompact, setDesktopNavigationCompact] = useState(true);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [hiddenPaths, setHiddenPaths] = useState<string[]>([]);
   const [isStudent, setIsStudent] = useState(false);
   const [accountRole, setAccountRole] = useState('');
   const [assignedService, setAssignedService] = useState<StaffServiceAssignment | ''>('');
@@ -191,6 +193,7 @@ export default function Header() {
   const canManageRH = isSuperAdmin || canAccessStaffService(accountRole, 'human_resources', assignedService);
   const canManageScolarite = isSuperAdmin || canAccessStaffService(accountRole, 'candidate_profiles', assignedService);
   const canManageAnnouncements = isSuperAdmin || canAccessStaffService(accountRole, 'announcements', assignedService);
+  const canManageCommunication = isSuperAdmin || isCommunicationRole(accountRole) || assignedService === 'communication';
   const canManageClubs = canAccessStaffService(accountRole, 'clubs', assignedService);
   const dashboardHref = isSuperAdmin
     ? '/admin'
@@ -198,6 +201,8 @@ export default function Header() {
       ? '/admin/rh'
       : canManageScolarite
         ? '/scolarite'
+        : canManageCommunication
+          ? '/admin/communication/newsletter'
         : canManageAnnouncements
           ? '/veille'
           : canManageClubs
@@ -211,6 +216,8 @@ export default function Header() {
       ? 'Espace RH'
       : canManageScolarite
         ? 'Espace Scolarité'
+        : canManageCommunication
+          ? 'Communication'
         : canManageAnnouncements
           ? 'Veille'
           : canManageClubs
@@ -272,6 +279,7 @@ export default function Header() {
     }, 160);
   };
   const renderDesktopNavLink = (href: string, label: string, Icon: typeof Home) => {
+    if (isPathHiddenFromUsers(href)) return null;
     const isActive = pathname === href || (href !== '/' && pathname.startsWith(`${href}/`));
     const color = isDarkTheme
       ? isActive ? '#f5cc72' : '#dbe5f2'
@@ -355,6 +363,7 @@ export default function Header() {
                 }}
               />
               {item.submenu?.map((subitem) => (
+                isPathHiddenFromUsers(subitem.href) ? null : (
                 <li
                   key={subitem.id}
                   className="header-desktop-nav-tree-item"
@@ -420,6 +429,7 @@ export default function Header() {
                     {subitem.label}
                   </Link>
                 </li>
+                )
               ))}
             </ul>
           </div>
@@ -445,7 +455,7 @@ export default function Header() {
         {renderDesktopNavLink('/recherche/publications', t('common.publications', 'Publications'), BookOpen)}
         {renderDesktopNavLink('/clubs', 'Clubs', Users)}
 
-        {menuItems.map((item) => {
+        {menuItems.filter((item) => !isPathHiddenFromUsers(item.href)).map((item) => {
           const Icon = menuIcons[item.id] || BookOpen;
           const isOpen = openMenuId === item.id;
           const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
@@ -492,6 +502,33 @@ export default function Header() {
       </div>
     </nav>
   );
+
+  useEffect(() => {
+    let active = true;
+    const syncHiddenPaths = async () => {
+      try {
+        const response = await fetch('/api/site-visibility', { cache: 'no-store' });
+        const payload = await response.json().catch(() => ({}));
+        if (active) setHiddenPaths(Array.isArray(payload.hiddenPaths) ? payload.hiddenPaths : []);
+      } catch {
+        if (active) setHiddenPaths([]);
+      }
+    };
+    void syncHiddenPaths();
+    window.addEventListener('site-visibility-changed', syncHiddenPaths);
+    return () => {
+      active = false;
+      window.removeEventListener('site-visibility-changed', syncHiddenPaths);
+    };
+  }, []);
+
+  const isPathHiddenFromUsers = (href: string) => {
+    if (isSuperAdmin) return false;
+    const normalized = href === '/' ? '/' : href.replace(/\/+$/, '');
+    return hiddenPaths.some((path) =>
+      path === '/' ? normalized === '/' : normalized === path || normalized.startsWith(`${path}/`)
+    );
+  };
 
   const syncAuthState = async () => {
     const { data } = await authClient.auth.getSession();
@@ -1008,26 +1045,36 @@ export default function Header() {
               {renderSearchSuggestions('header-search-suggestions-mobile')}
             </form>
 
-            <Link href="/" prefetch={true} onTouchStart={() => { void router.prefetch('/'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.home')}
-            </Link>
+            {!isPathHiddenFromUsers('/') && (
+              <Link href="/" prefetch={true} onTouchStart={() => { void router.prefetch('/'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.home')}
+              </Link>
+            )}
 
-            <Link href="/actualites" prefetch={true} onTouchStart={() => { void router.prefetch('/actualites'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.news')}
-            </Link>
+            {!isPathHiddenFromUsers('/actualites') && (
+              <Link href="/actualites" prefetch={true} onTouchStart={() => { void router.prefetch('/actualites'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.news')}
+              </Link>
+            )}
 
-            <Link href="/concours" prefetch={true} onTouchStart={() => { void router.prefetch('/concours'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.concours', 'Concours')}
-            </Link>
+            {!isPathHiddenFromUsers('/concours') && (
+              <Link href="/concours" prefetch={true} onTouchStart={() => { void router.prefetch('/concours'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.concours', 'Concours')}
+              </Link>
+            )}
 
-            <Link href="/recherche/publications" prefetch={true} onTouchStart={() => { void router.prefetch('/recherche/publications'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.publications', 'Publications')}
-            </Link>
-            <Link href="/clubs" prefetch={true} onTouchStart={() => { void router.prefetch('/clubs'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              Clubs
-            </Link>
+            {!isPathHiddenFromUsers('/recherche/publications') && (
+              <Link href="/recherche/publications" prefetch={true} onTouchStart={() => { void router.prefetch('/recherche/publications'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.publications', 'Publications')}
+              </Link>
+            )}
+            {!isPathHiddenFromUsers('/clubs') && (
+              <Link href="/clubs" prefetch={true} onTouchStart={() => { void router.prefetch('/clubs'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                Clubs
+              </Link>
+            )}
 
-            {menuItems.map((item) => (
+            {menuItems.filter((item) => !isPathHiddenFromUsers(item.href)).map((item) => (
               <div key={item.id}>
                 <button onClick={() => toggleMobileSubmenu(item.id)} className="w-full text-left px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900 flex items-center justify-between" aria-expanded={expandedMobileMenu === item.id}>
                   {item.label}
@@ -1036,7 +1083,7 @@ export default function Header() {
 
                 {item.submenu && expandedMobileMenu === item.id && (
                   <div className="pl-4 space-y-1 mt-1 animate-in slide-in-from-top duration-150">
-                    {item.submenu.map((subitem) => (
+                    {item.submenu.filter((subitem) => !isPathHiddenFromUsers(subitem.href)).map((subitem) => (
                       <Link key={subitem.id} href={subitem.href} prefetch={true} onTouchStart={() => { void router.prefetch(subitem.href); }} className="block px-4 py-2 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 text-sm text-gray-700" onClick={() => setMobileMenuOpen(false)}>
                         {subitem.label}
                       </Link>
@@ -1046,16 +1093,22 @@ export default function Header() {
               </div>
             ))}
 
-            <Link href="/entreprises" prefetch={true} onTouchStart={() => { void router.prefetch('/entreprises'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.companies')}
-            </Link>
-            <Link href="/contact" prefetch={true} onTouchStart={() => { void router.prefetch('/contact'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.contact')}
-            </Link>
+            {!isPathHiddenFromUsers('/entreprises') && (
+              <Link href="/entreprises" prefetch={true} onTouchStart={() => { void router.prefetch('/entreprises'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.companies')}
+              </Link>
+            )}
+            {!isPathHiddenFromUsers('/contact') && (
+              <Link href="/contact" prefetch={true} onTouchStart={() => { void router.prefetch('/contact'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.contact')}
+              </Link>
+            )}
 
-            <Link href="/annonces" prefetch={true} onTouchStart={() => { void router.prefetch('/annonces'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-              {t('common.annonces')}
-            </Link>
+            {!isPathHiddenFromUsers('/annonces') && (
+              <Link href="/annonces" prefetch={true} onTouchStart={() => { void router.prefetch('/annonces'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
+                {t('common.annonces')}
+              </Link>
+            )}
 
             {isSuperAdmin && (
               <Link href="/directeur" className="block px-4 py-3 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-bold" onClick={() => setMobileMenuOpen(false)}>

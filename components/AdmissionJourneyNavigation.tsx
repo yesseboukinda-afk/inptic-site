@@ -14,7 +14,7 @@ const steps = [
   { id: 'account', label: 'Créer le compte candidat', href: '/candidat' },
   { id: 'opening', label: 'Ouverture de la session', href: '/concours' },
   { id: 'contest', label: 'Session sélectionnée automatiquement', href: '/concours' },
-  { id: 'preRegistration', label: 'Se préinscrire', href: '/admissions/depot' },
+  { id: 'preRegistration', label: 'Se préinscrire au concours', href: '/concours' },
   { id: 'dossier', label: 'Déposer le dossier (100 %)', href: '/admissions/depot' },
   { id: 'payment', label: 'Payer les frais', href: '/admissions/paiement' },
 ] as const;
@@ -102,7 +102,7 @@ export default function AdmissionJourneyNavigation({
   const currentStep = current ?? inferredJourney?.current;
 
   return (
-    <nav aria-label="Étapes de l’inscription au concours" className="mx-auto max-w-6xl px-4 md:px-8">
+    <nav aria-label="Étapes de la préinscription et du dossier de candidature" className="mx-auto max-w-6xl px-4 md:px-8">
       <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {steps.map((step, index) => {

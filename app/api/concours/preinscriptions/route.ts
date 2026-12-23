@@ -81,7 +81,7 @@ async function siteAuditedPOST(request: NextRequest) {
   }
 
   try {
-    await getPostgresPool().query(
+    const { rows } = await getPostgresPool().query(
       `INSERT INTO public.concours_preinscriptions
          (user_id, concours_slug, full_name, email, phone)
        VALUES ($1, $2, $3, $4, $5)
@@ -89,15 +89,29 @@ async function siteAuditedPOST(request: NextRequest) {
        SET concours_slug = EXCLUDED.concours_slug,
            full_name = EXCLUDED.full_name,
            email = EXCLUDED.email,
-           phone = EXCLUDED.phone`,
+           phone = EXCLUDED.phone
+       RETURNING id, concours_slug, created_at`,
       [user.id, concoursSlug, fullName, email, phone],
     );
+    const preRegistration = rows[0];
+    if (!preRegistration) {
+      return NextResponse.json({ error: 'Enregistrement impossible. Réessayez plus tard.' }, { status: 503 });
+    }
+    const year = new Date(preRegistration.created_at).getUTCFullYear();
+    const compactId = String(preRegistration.id).replace(/-/g, '').toUpperCase();
+    const reference = `PR-${year}-${compactId.slice(0, 8)}-${compactId.slice(-8)}`;
+    return NextResponse.json({
+      success: true,
+      data: {
+        reference,
+        concoursSlug: preRegistration.concours_slug,
+        createdAt: preRegistration.created_at,
+      },
+    }, { status: 201 });
   } catch (error) {
     console.error('Erreur PostgreSQL lors de l’enregistrement de la préinscription:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     return NextResponse.json({ error: 'Enregistrement impossible. Réessayez plus tard.' }, { status: 503 });
   }
-
-  return NextResponse.json({ success: true }, { status: 201 });
 }
 
 export const POST = withSiteAudit("Préinscription à un concours", siteAuditedPOST);

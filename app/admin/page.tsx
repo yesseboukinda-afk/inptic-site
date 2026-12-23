@@ -98,8 +98,8 @@ const managementAreas = [
     color: 'violet',
   },
   {
-    title: 'Abonnés à la newsletter',
-    description: 'Consulter les inscriptions et bloquer ou supprimer une adresse.',
+    title: 'Gestion des abonnés newsletter',
+    description: 'Bloquer ou supprimer les abonnés à la newsletter.',
     href: '/admin/newsletter',
     icon: Mail,
     color: 'blue',
