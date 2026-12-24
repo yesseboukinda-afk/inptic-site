@@ -15,17 +15,26 @@ function normalizePath(value: unknown) {
 
 async function ensureHiddenPagesTable() {
   const pool = getPostgresPool();
-  await pool.query(
-    `CREATE TABLE IF NOT EXISTS public.hidden_pages (
-       path TEXT PRIMARY KEY,
-       hidden_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-     )`,
-  );
-  await pool.query(
-    `CREATE INDEX IF NOT EXISTS idx_hidden_pages_hidden_at
-     ON public.hidden_pages(hidden_at DESC)`,
-  );
+  try {
+    await pool.query('SELECT 1 FROM public.hidden_pages LIMIT 1');
+  } catch (error) {
+    const code = error && typeof error === 'object' && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+    if (code !== '42P01') throw error;
+
+    await pool.query(
+      `CREATE TABLE IF NOT EXISTS public.hidden_pages (
+         path TEXT PRIMARY KEY,
+         hidden_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+       )`,
+    );
+    await pool.query(
+      `CREATE INDEX IF NOT EXISTS idx_hidden_pages_hidden_at
+       ON public.hidden_pages(hidden_at DESC)`,
+    );
+  }
 }
 
 export async function GET() {
@@ -40,7 +49,10 @@ export async function GET() {
     );
   } catch (error) {
     console.error('[Site visibility GET] PostgreSQL error:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
-    return NextResponse.json({ hiddenPaths: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    return NextResponse.json(
+      { error: 'Impossible de charger la visibilité des pages.', hiddenPaths: [] },
+      { status: 503, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 }
 

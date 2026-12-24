@@ -434,6 +434,260 @@ html.dark .hover\:bg-slate-50:hover {
   background-color: #334155 !important;
 }
 
+/* Page Concours: neutralise les effets clairs qui apparaissent en surbrillance
+   sur les fonds pastel, badges, cartes et modales du thème sombre. */
+html.dark .concours-page .bg-white,
+html.dark .concours-page .bg-slate-50,
+html.dark .concours-page .bg-blue-50,
+html.dark .concours-page .bg-amber-50,
+html.dark .concours-page .bg-emerald-50,
+html.dark .concours-page .bg-rose-50,
+html.dark .concours-page .bg-red-50 {
+  background-color: #172033 !important;
+}
+
+html.dark .concours-page .bg-slate-100 {
+  background-color: #111827 !important;
+}
+
+html.dark .concours-page .border-slate-100,
+html.dark .concours-page .border-slate-200,
+html.dark .concours-page .border-blue-200,
+html.dark .concours-page .border-amber-200,
+html.dark .concours-page .border-amber-300,
+html.dark .concours-page .border-emerald-200,
+html.dark .concours-page .border-rose-200 {
+  border-color: #334155 !important;
+}
+
+html.dark .concours-page .concours-card {
+  border-color: #334155 !important;
+  background-color: #1e293b !important;
+  box-shadow: 0 8px 22px rgb(2 6 23 / 28%) !important;
+}
+
+html.dark .concours-page .concours-card:hover {
+  transform: none;
+  border-color: #475569 !important;
+  box-shadow: 0 10px 24px rgb(2 6 23 / 36%) !important;
+}
+
+html.dark .concours-page .concours-session-notice {
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+  box-shadow: 0 10px 24px rgb(2 6 23 / 24%);
+}
+
+html.dark .concours-page .concours-session-notice.bg-amber-50 {
+  background-color: #2a2415 !important;
+  border-color: #5d4c24 !important;
+}
+
+html.dark .concours-page .concours-closed-badge {
+  background-color: #334155 !important;
+  color: #f8fafc !important;
+  border: 1px solid #475569;
+}
+
+html.dark .concours-page .concours-alert-error,
+html.dark .concours-page .text-rose-700,
+html.dark .concours-page .text-red-700 {
+  color: #fecaca !important;
+}
+
+html.dark .concours-page .concours-alert-error {
+  background-color: #3f1d2a !important;
+  border-color: #7f1d1d !important;
+}
+
+html.dark .concours-page .text-emerald-800,
+html.dark .concours-page .text-amber-800,
+html.dark .concours-page .text-amber-700,
+html.dark .concours-page .text-blue-900 {
+  color: #f8fafc !important;
+}
+
+html.dark .concours-page .text-emerald-700 {
+  color: #86efac !important;
+}
+
+html.dark .concours-page .text-rose-700 {
+  color: #fecaca !important;
+}
+
+.pwa-startup-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 999999;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 38%, rgba(34, 211, 238, 0.14), transparent 24rem),
+    linear-gradient(145deg, #07111f 0%, #0f172a 58%, #102d3a 100%);
+  color: #fff;
+  animation: pwa-startup-fade-in 220ms ease-out both;
+}
+
+.pwa-startup-loader-inner {
+  display: flex;
+  width: min(16rem, calc(100vw - 3rem));
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+
+.pwa-startup-loader-inner p {
+  margin: 0;
+  margin-top: -1.5rem;
+  font-size: 1.1rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+
+@keyframes pwa-startup-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-startup-loader {
+    animation-duration: 1ms;
+  }
+}
+
+html.dark .legal-page {
+  background-color: #0f172a !important;
+  color: #e2e8f0;
+}
+
+html.dark .legal-page article {
+  background-color: #172033 !important;
+  box-shadow: 0 18px 45px rgb(2 6 23 / 38%);
+}
+
+html.dark .legal-page header,
+html.dark .legal-page nav {
+  border-color: #334155 !important;
+}
+
+html.dark .legal-page nav,
+html.dark .legal-page .legal-section,
+html.dark .legal-page .legal-table-wrap {
+  background-color: transparent;
+}
+
+html.dark .legal-content {
+  color: #cbd5e1;
+}
+
+.legal-section {
+  scroll-margin-top: 6rem;
+  padding-bottom: 2rem;
+}
+
+.legal-section + .legal-section {
+  border-top: 1px solid #e2e8f0;
+  padding-top: 2rem;
+}
+
+.legal-section h2 {
+  margin-bottom: 0.75rem;
+  color: #0f172a;
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.legal-section p + p,
+.legal-section p + ul,
+.legal-section ul + p,
+.legal-section p + .legal-table-wrap {
+  margin-top: 0.75rem;
+}
+
+.legal-section ul {
+  list-style: disc;
+  margin-top: 0.75rem;
+  padding-left: 1.5rem;
+}
+
+.legal-section li + li {
+  margin-top: 0.35rem;
+}
+
+.legal-table-wrap {
+  overflow-x: auto;
+  margin-top: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.75rem;
+}
+
+.legal-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.legal-table-wrap th,
+.legal-table-wrap td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem 1rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.legal-table-wrap tr:last-child td {
+  border-bottom: 0;
+}
+
+.legal-table-wrap th {
+  background: #f8fafc;
+  color: #334155;
+  font-weight: 800;
+}
+
+.legal-link {
+  border: 1px solid #bfdbfe;
+  border-radius: 0.75rem;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 0.65rem 0.85rem;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.legal-link:hover {
+  background: #dbeafe;
+  text-decoration: underline;
+}
+
+html.dark .legal-section + .legal-section,
+html.dark .legal-table-wrap,
+html.dark .legal-table-wrap th,
+html.dark .legal-table-wrap td {
+  border-color: #334155;
+}
+
+html.dark .legal-section h2 {
+  color: #f8fafc;
+}
+
+html.dark .legal-table-wrap th {
+  background: #111827;
+  color: #e2e8f0;
+}
+
+html.dark .legal-link {
+  border-color: #475569;
+  background: #1e293b;
+  color: #93c5fd;
+}
+
+html.dark .legal-link:hover {
+  background: #334155;
+}
+
 img,
 svg {
   display: block;
@@ -616,8 +870,8 @@ select {
 
 .site-header-desktop-nav .header-desktop-nav-link {
   display: inline-flex;
-  min-width: 30px;
-  height: 40px;
+  min-width: 34px;
+  height: 44px;
   flex: 0 0 auto;
   flex-direction: column;
   gap: 2px;
@@ -630,8 +884,8 @@ html:not(.dark) .site-header-desktop-nav .header-desktop-nav-link {
 }
 
 .site-header-desktop-nav .header-desktop-nav-icon {
-  width: 18px;
-  height: 16px;
+  width: 22px;
+  height: 20px;
   flex: 0 0 auto;
 }
 
@@ -639,7 +893,7 @@ html:not(.dark) .site-header-desktop-nav .header-desktop-nav-link {
   max-width: 100%;
   overflow: hidden;
   color: inherit;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 600;
   line-height: 10px;
   text-overflow: ellipsis;
@@ -969,12 +1223,76 @@ html.dark header.site-header-glass {
   gap: 0.625rem;
 }
 
+.cookie-consent-option {
+  position: relative;
+  min-width: 0;
+  padding: 0.75rem;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+}
+
+.cookie-consent-option:focus-within {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+
+.cookie-consent-always,
+.cookie-consent-state {
+  flex: 0 0 auto;
+  margin-left: auto;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #475569;
+  padding: 0.2rem 0.45rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.cookie-consent-state.is-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
 .cookie-consent-options input {
   flex: 0 0 auto;
   width: 1rem;
   height: 1rem;
   margin-top: 0.15rem;
   accent-color: #1d4ed8;
+}
+
+.cookie-consent-options input[role="switch"] {
+  width: 2.25rem;
+  height: 1.25rem;
+  margin-top: 0;
+  appearance: none;
+  border: 1px solid #94a3b8;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
+}
+
+.cookie-consent-options input[role="switch"]::before {
+  content: '';
+  display: block;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin: 0.125rem;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 35%);
+  transition: transform 160ms ease;
+}
+
+.cookie-consent-options input[role="switch"]:checked {
+  border-color: #1d4ed8;
+  background: #2563eb;
+}
+
+.cookie-consent-options input[role="switch"]:checked::before {
+  transform: translateX(1rem);
 }
 
 .cookie-consent-options span,
@@ -1015,6 +1333,12 @@ html.dark header.site-header-glass {
   color: #fff;
 }
 
+.cookie-consent-actions .cookie-consent-secondary {
+  background: transparent;
+  color: #334155;
+  border-color: #94a3b8;
+}
+
 .cookie-consent-actions button:focus {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
@@ -1022,6 +1346,21 @@ html.dark header.site-header-glass {
 
 .cookie-consent-error {
   color: #b91c1c;
+}
+
+.cookie-consent-feedback {
+  position: fixed;
+  z-index: 121;
+  right: 1rem;
+  bottom: 1rem;
+  max-width: min(24rem, calc(100vw - 2rem));
+  padding: 0.75rem 1rem;
+  border: 1px solid #86efac;
+  background: #f0fdf4;
+  color: #166534;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 18%);
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
 .dark .cookie-consent-panel {
@@ -1032,6 +1371,33 @@ html.dark header.site-header-glass {
 
 .dark .cookie-consent-options small {
   color: #cbd5e1;
+}
+
+.dark .cookie-consent-option {
+  border-color: #475569;
+  background: #172033;
+}
+
+.dark .cookie-consent-always,
+.dark .cookie-consent-state {
+  background: #334155;
+  color: #e2e8f0;
+}
+
+.dark .cookie-consent-state.is-active {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+.dark .cookie-consent-actions .cookie-consent-secondary {
+  color: #e2e8f0;
+  border-color: #64748b;
+}
+
+.dark .cookie-consent-feedback {
+  border-color: #166534;
+  background: #14532d;
+  color: #dcfce7;
 }
 
 @media screen and (min-width: 1024px) {
@@ -1071,6 +1437,10 @@ html.dark header.site-header-glass {
     left: auto;
     width: min(42rem, calc(100vw - 2rem));
     padding: 1rem;
+  }
+
+  .cookie-consent-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .cookie-consent-actions {

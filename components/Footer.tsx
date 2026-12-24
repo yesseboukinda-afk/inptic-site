@@ -381,16 +381,6 @@ export default function Footer() {
                 Mentions légales de la bibliothèque
               </a>
 
-              <a
-                href="/textes-et-lois"
-                className="transition-colors duration-200 hover:text-[#D4AF37]"
-              >
-                {t(
-                  "footer.textsAndLaws",
-                  "Textes et lois"
-                )}
-              </a>
-
               <button
                 type="button"
                 onClick={() => window.dispatchEvent(new Event(COOKIE_PREFERENCES_EVENT))}

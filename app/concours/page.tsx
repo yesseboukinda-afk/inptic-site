@@ -655,7 +655,7 @@ export default function ConcoursPage() {
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 text-slate-900 pb-20">
+    <main className="concours-page min-h-screen bg-slate-50 text-slate-900 pb-20">
       {/* ── BANNIÈRE HÉRO DU PORTAIL CONCOURS ── */}
       <section className="relative isolate overflow-hidden text-white bg-slate-950">
         <img src="/banniere/page-concours.webp" alt="" fetchPriority="high" loading="eager" decoding="async" className="hero-image-reveal absolute inset-y-0 right-0 z-0 h-full w-3/5 scale-105 object-cover object-center brightness-105 saturate-105" aria-hidden="true" />
@@ -729,10 +729,10 @@ export default function ConcoursPage() {
 
       {!loading && (
         <section id="inscription" className="container-x px-4 pt-6 md:px-0">
-          {sessionToggleError && <p role="alert" className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{sessionToggleError}</p>}
+          {sessionToggleError && <p role="alert" className="concours-alert concours-alert-error mb-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">{sessionToggleError}</p>}
           <div
             aria-live="polite"
-            className={`flex flex-col gap-4 rounded-2xl border p-5 ${
+            className={`concours-session-notice flex flex-col gap-4 rounded-2xl border p-5 ${
               currentConcours
                 ? 'border-blue-200 bg-blue-50'
                 : 'border-amber-200 bg-amber-50'
@@ -856,7 +856,7 @@ export default function ConcoursPage() {
                 </div>
               </div>
             ) : (
-              <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-600">
+              <span className="concours-closed-badge inline-flex w-fit shrink-0 items-center justify-center rounded-xl bg-slate-200 px-5 py-3 text-sm font-bold text-slate-600">
                 Préinscriptions fermées
               </span>
             )}
@@ -1053,7 +1053,7 @@ export default function ConcoursPage() {
               return (
                 <div
                   key={item.id}
-                  className={`group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
+                  className={`concours-card group relative flex flex-col justify-between overflow-hidden rounded-2xl border bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${
                     hasResults
                       ? 'border-[#D4AF37]/40 ring-1 ring-[#D4AF37]/20'
                       : isEnCours

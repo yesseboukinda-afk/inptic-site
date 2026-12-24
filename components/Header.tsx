@@ -75,13 +75,6 @@ export default function Header() {
       label: t('header.formations'),
       href: '/formations',
       description: t('header.formationsDescription'),
-      submenu: [
-        { id: 'management-tic', label: t('hero.management'), href: '/formations', description: '' },
-        { id: 'reseaux-systemes-numeriques', label: t('hero.networks'), href: '/formations', description: '' },
-        { id: 'audiovisuel', label: t('hero.audiovisual'), href: '/formations', description: '' },
-        { id: 'formations-qualifiantes', label: t('hero.qualifying'), href: '/formations', description: '' },
-        { id: 'formations-certifiantes', label: t('hero.certifying'), href: '/formations', description: '' },
-      ],
     },
     {
       id: 'recherche',
@@ -231,20 +224,20 @@ export default function Header() {
     recherche: Microscope,
   };
   const desktopNavLinkStyle = {
-    width: desktopNavigationCompact ? '28px' : '36px',
-    minWidth: desktopNavigationCompact ? '28px' : '36px',
-    height: '40px',
-    flex: `0 0 ${desktopNavigationCompact ? '28px' : '36px'}`,
+    width: desktopNavigationCompact ? '34px' : '44px',
+    minWidth: desktopNavigationCompact ? '34px' : '44px',
+    height: '44px',
+    flex: `0 0 ${desktopNavigationCompact ? '34px' : '44px'}`,
     flexDirection: 'column' as const,
-    gap: desktopNavigationCompact ? '1px' : '2px',
-    padding: '2px',
+    gap: desktopNavigationCompact ? '2px' : '3px',
+    padding: '3px',
   };
   const desktopNavLabelStyle = {
     display: 'block',
     width: '100%',
     maxWidth: '100%',
     overflow: 'hidden',
-    fontSize: desktopNavigationCompact ? '6px' : '8px',
+    fontSize: desktopNavigationCompact ? '7px' : '9px',
     fontWeight: 600,
     lineHeight: '10px',
     textAlign: 'center' as const,
@@ -300,7 +293,7 @@ export default function Header() {
         className="header-desktop-nav-link group/nav relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-125 focus:outline-none focus-visible:scale-125 focus-visible:ring-2 focus-visible:ring-cyan-300"
         style={{ ...desktopNavLinkStyle, color }}
       >
-        <Icon className="header-desktop-nav-icon" style={{ width: '18px', height: '16px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
+        <Icon className="header-desktop-nav-icon" style={{ width: '22px', height: '20px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
         <span className="header-desktop-nav-label" style={desktopNavLabelStyle} aria-hidden="true">{label}</span>
       </Link>
     );
@@ -448,7 +441,7 @@ export default function Header() {
         overflowY: 'hidden',
       }}
     >
-      <div className="site-primary-nav-glass flex min-h-12 w-max min-w-full items-center rounded-full" style={{ gap: desktopNavigationCompact ? '5px' : '13px' }}>
+      <div className="site-primary-nav-glass flex min-h-12 w-max min-w-full items-center rounded-full" style={{ gap: desktopNavigationCompact ? '6px' : '12px' }}>
         {renderDesktopNavLink('/', t('common.home'), Home)}
         {renderDesktopNavLink('/actualites', t('common.news'), Newspaper)}
         {renderDesktopNavLink('/concours', t('common.concours', 'Concours'), Trophy)}
@@ -481,7 +474,7 @@ export default function Header() {
                 className="header-desktop-nav-link group/nav relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-125 focus:outline-none focus-visible:scale-125 focus-visible:ring-2 focus-visible:ring-cyan-300"
                 style={{ ...desktopNavLinkStyle, color }}
               >
-                <Icon className="header-desktop-nav-icon" style={{ width: '18px', height: '16px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
+                <Icon className="header-desktop-nav-icon" style={{ width: '22px', height: '20px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
                 <span className="header-desktop-nav-label" style={desktopNavLabelStyle} aria-hidden="true">{item.label}</span>
                 {item.submenu && <ChevronDown size={9} aria-hidden="true" style={{ position: 'absolute', top: '1px', right: '1px' }} />}
               </Link>
@@ -509,9 +502,11 @@ export default function Header() {
       try {
         const response = await fetch('/api/site-visibility', { cache: 'no-store' });
         const payload = await response.json().catch(() => ({}));
-        if (active) setHiddenPaths(Array.isArray(payload.hiddenPaths) ? payload.hiddenPaths : []);
+        if (active && response.ok && Array.isArray(payload.hiddenPaths)) {
+          setHiddenPaths(payload.hiddenPaths.filter((path: unknown): path is string => typeof path === 'string'));
+        }
       } catch {
-        if (active) setHiddenPaths([]);
+        // Preserve the last known state when the visibility API is temporarily unavailable.
       }
     };
     void syncHiddenPaths();
@@ -857,7 +852,7 @@ export default function Header() {
                 className="w-full bg-transparent outline-none text-gray-900 placeholder-gray-400 text-base"
               />
               <button type="submit" aria-label={t('common.search')} className="shrink-0 rounded-full p-1 text-slate-500 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <Search size={18} aria-hidden="true" />
+                <Search size={20} aria-hidden="true" />
               </button>
               {renderSearchSuggestions('header-search-suggestions-desktop')}
             </form>
@@ -1012,7 +1007,7 @@ export default function Header() {
             )}
 
             <button ref={mobileMenuButtonRef} type="button" onClick={(event) => { event.stopPropagation(); setMobileMenuOpen((open) => !open); }} aria-label={mobileMenuOpen ? 'Fermer le menu' : 'Ouvrir le menu'} aria-expanded={mobileMenuOpen} aria-controls="mobile-menu" className="mobile-menu-trigger rounded-lg p-2 hover:bg-gray-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 active:scale-95">
-              {mobileMenuOpen ? <X size={24} aria-hidden="true" /> : <Menu size={24} aria-hidden="true" />}
+              {mobileMenuOpen ? <X size={28} aria-hidden="true" /> : <Menu size={28} aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -1040,7 +1035,7 @@ export default function Header() {
                 className="w-full bg-transparent outline-none text-gray-900 placeholder-gray-400 text-base"
               />
               <button type="submit" aria-label={t('common.search')} className="shrink-0 rounded p-1 text-slate-500 hover:text-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400">
-                <Search size={18} aria-hidden="true" />
+                <Search size={20} aria-hidden="true" />
               </button>
               {renderSearchSuggestions('header-search-suggestions-mobile')}
             </form>

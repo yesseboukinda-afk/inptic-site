@@ -267,12 +267,19 @@ export default function TrainingCatalog() {
 
         {message && <p role="status" className="mt-4 text-sm text-slate-600">{message}</p>}
         <section className="mt-10" aria-labelledby="training-video-title">
-          <header className="border-b border-slate-200 pb-4">
-            <p className="text-xs font-bold uppercase text-blue-700">INPTIC · Présentation générale</p>
-            <h3 id="training-video-title" className="mt-1 text-xl font-black text-slate-900">Catalogue vidéo des formations</h3>
-            <p className="mt-2 text-sm text-slate-600">Une vidéo unique présente l’ensemble des formations de l’INPTIC.</p>
-          </header>
-          <div className="mt-6 grid items-center gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-6">
+          <div className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
+            <header className="flex flex-col gap-3 border-b border-white/10 px-5 py-5 text-white sm:px-7 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">INPTIC · Présentation générale</p>
+                <h3 id="training-video-title" className="mt-2 text-2xl font-black md:text-3xl">Découvrez nos formations</h3>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">Explorez les spécialités, les débouchés et les parcours proposés par l’Institut dans une présentation complète.</p>
+              </div>
+              <div className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 md:self-auto">
+                <Video size={15} className="text-cyan-300" aria-hidden="true" />
+                Catalogue officiel
+              </div>
+            </header>
+          <div className="grid items-stretch gap-0 lg:grid-cols-[minmax(0,1fr)_260px]">
             <div className="relative aspect-video overflow-hidden bg-slate-950">
               {loading ? (
                 <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-slate-300"><Loader2 size={18} className="animate-spin" aria-hidden="true" />Chargement de la vidéo…</div>
@@ -291,10 +298,13 @@ export default function TrainingCatalog() {
                       type="button"
                       onClick={() => setActiveVideoUrl(featuredVideo.url)}
                       aria-label={`Lire la vidéo : ${featuredVideo.title}`}
-                      className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950 p-6 text-center text-white transition hover:from-slate-800 hover:to-teal-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-white"
+                      className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_top,_rgba(34,211,238,0.16),_transparent_32%),linear-gradient(135deg,#0f172a,#172033_55%,#0c4a4e)] p-6 text-center text-white transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-cyan-300"
                     >
-                      <PlayCircle size={52} aria-hidden="true" />
-                      <span className="font-semibold">Lire la vidéo de présentation</span>
+                      <span className="grid h-20 w-20 place-items-center rounded-full border border-cyan-300/40 bg-cyan-400/10 shadow-[0_0_35px_rgba(34,211,238,0.18)]">
+                        <PlayCircle size={44} className="text-cyan-200" aria-hidden="true" />
+                      </span>
+                      <span className="text-base font-black">Voir le catalogue des formations</span>
+                      <span className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs text-slate-300">Lire la présentation</span>
                     </button>
                   );
                 }
@@ -311,28 +321,37 @@ export default function TrainingCatalog() {
                 </div>
               )}
             </div>
-            <aside className="flex flex-col gap-3">
+            <aside className="flex flex-col justify-center gap-4 border-t border-white/10 bg-slate-900 p-5 text-white lg:border-l lg:border-t-0 lg:p-6">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-300">Support complet</p>
+                <p className="mt-2 text-sm leading-6 text-slate-300">Téléchargez les informations détaillées des formations publiées.</p>
+              </div>
               {featuredPdf ? (
                 <a
                   href={getDownloadUrl(featuredPdf)}
                   download={featuredPdf.title.toLowerCase().endsWith('.pdf') ? featuredPdf.title : `${featuredPdf.title}.pdf`}
-                  className="catalogue-download-button inline-flex min-h-12 w-full items-center justify-center gap-2 bg-teal-700 px-4 py-3 text-sm font-bold text-white shadow-lg transition hover:bg-teal-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                  className="catalogue-download-button inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#D4AF37] px-4 py-3 text-sm font-black text-slate-950 shadow-lg transition hover:bg-amber-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                 >
                   <Download size={17} aria-hidden="true" />
                   Télécharger le PDF
                 </a>
               ) : (
-                <button type="button" disabled className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-2 bg-slate-200 px-4 py-3 text-sm font-bold text-slate-500">
+                <button type="button" disabled className="inline-flex min-h-12 w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 py-3 text-sm font-bold text-slate-500">
                   <Download size={17} aria-hidden="true" />
                   Catalogue PDF à venir
                 </button>
               )}
-              <p className="text-xs leading-5 text-slate-500">
+              <p className="text-xs leading-5 text-slate-400">
                 {featuredPdf ? featuredPdf.title : 'Le téléchargement sera activé dès la publication du PDF.'}
               </p>
             </aside>
           </div>
-          {featuredVideo && <p className="mt-3 text-sm font-semibold text-slate-700">{featuredVideo.title}</p>}
+            {featuredVideo && (
+              <footer className="border-t border-white/10 px-5 py-3 text-sm font-semibold text-slate-300 sm:px-7">
+                {featuredVideo.title}
+              </footer>
+            )}
+          </div>
         </section>
       </div>
     </section>

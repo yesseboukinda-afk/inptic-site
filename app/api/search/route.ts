@@ -56,7 +56,6 @@ const STATIC_PAGES: Array<Omit<SearchSuggestion, 'searchableText'>> = [
   { id: 'companies', title: 'Entreprises et recrutement', description: 'Entreprises, employeurs, recrutement, offres, stages, compétences et partenariats professionnels.', category: 'Page', href: '/entreprises' },
   { id: 'contact', title: 'Contact et localisation', description: 'Contacter l’INPTIC, adresse, téléphone, localisation au Gabon et informations pratiques.', category: 'Page', href: '/contact' },
   { id: 'alumni', title: 'Alumni et anciens étudiants', description: 'Réseau des diplômés, anciens étudiants, parcours professionnels et communauté INPTIC.', category: 'Page', href: '/alumni' },
-  { id: 'laws', title: 'Textes et lois', description: 'Textes officiels, lois, arrêtés, réglementation et documents institutionnels.', category: 'Page', href: '/textes-et-lois' },
   { id: 'privacy', title: 'Confidentialité et données personnelles', description: 'Politique de confidentialité, données personnelles, protection et vie privée.', category: 'Page', href: '/confidentialite' },
   { id: 'terms', title: 'Conditions d’utilisation', description: 'Conditions générales, utilisation du site et règles applicables aux services en ligne.', category: 'Page', href: '/conditions-d-utilisation' },
 ];

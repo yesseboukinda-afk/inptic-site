@@ -1,9 +1,94 @@
  'use client';
 
+ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+
+const INPTIC_TIME_ZONE = 'Africa/Libreville';
+const INPTIC_SCHEDULE: Record<number, { open: number; close: number } | null> = {
+  0: null,
+  1: { open: 8 * 60, close: 15 * 60 + 30 },
+  2: { open: 8 * 60, close: 15 * 60 + 30 },
+  3: { open: 8 * 60, close: 15 * 60 + 30 },
+  4: { open: 8 * 60, close: 15 * 60 + 30 },
+  5: { open: 8 * 60, close: 15 * 60 + 30 },
+  6: { open: 8 * 60, close: 12 * 60 },
+};
+
+function formatTime(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const remainingMinutes = minutes % 60;
+  return `${String(hours).padStart(2, '0')} h ${String(remainingMinutes).padStart(2, '0')}`;
+}
+
+function getLibrevilleStatus(now: Date) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: INPTIC_TIME_ZONE,
+    weekday: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(now);
+
+  const getPart = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value;
+
+  const weekdayName = getPart('weekday');
+  const weekdays: Record<string, number> = {
+    Sun: 0,
+    Mon: 1,
+    Tue: 2,
+    Wed: 3,
+    Thu: 4,
+    Fri: 5,
+    Sat: 6,
+  };
+  const weekday = weekdays[weekdayName ?? ''] ?? now.getDay();
+  const currentMinutes =
+    Number(getPart('hour') ?? '0') * 60 + Number(getPart('minute') ?? '0');
+  const today = INPTIC_SCHEDULE[weekday];
+
+  if (today && currentMinutes >= today.open && currentMinutes < today.close) {
+    return {
+      isOpen: true,
+      label: `Ouvert jusqu’à ${formatTime(today.close)}`,
+    };
+  }
+
+  for (let offset = 0; offset < 7; offset += 1) {
+    const nextWeekday = (weekday + offset) % 7;
+    const nextSchedule = INPTIC_SCHEDULE[nextWeekday];
+
+    if (!nextSchedule) continue;
+    if (offset === 0 && currentMinutes < nextSchedule.open) {
+      return {
+        isOpen: false,
+        label: `Fermé · ouvre à ${formatTime(nextSchedule.open)}`,
+      };
+    }
+    if (offset > 0) {
+      const nextDayNames = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+      return {
+        isOpen: false,
+        label: `Fermé · ouvre ${nextDayNames[nextWeekday]} à ${formatTime(nextSchedule.open)}`,
+      };
+    }
+  }
+
+  return { isOpen: false, label: 'Fermé · consultez les horaires' };
+}
 
 export default function Contact() {
   const { t } = useTranslation();
+  const [hoursStatus, setHoursStatus] = useState<{ isOpen: boolean; label: string } | null>(null);
+
+  useEffect(() => {
+    const updateHoursStatus = () => setHoursStatus(getLibrevilleStatus(new Date()));
+
+    updateHoursStatus();
+    const intervalId = window.setInterval(updateHoursStatus, 30_000);
+
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
@@ -78,6 +163,23 @@ export default function Contact() {
                 <div>
                   <p className="font-semibold text-slate-900">{t('public.hours')}</p>
                   <p className="mt-1">{t('public.listening')}</p>
+                  {hoursStatus && (
+                    <p
+                      className={`mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold ${
+                        hoursStatus.isOpen
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : 'bg-rose-50 text-rose-700'
+                      }`}
+                      role="status"
+                      aria-live="polite"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${hoursStatus.isOpen ? 'bg-emerald-500' : 'bg-rose-500'}`}
+                        aria-hidden="true"
+                      />
+                      {hoursStatus.label}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

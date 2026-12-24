@@ -515,7 +515,7 @@ export default function AnnoncesPubliques() {
               <div className="relative aspect-[16/7] overflow-hidden bg-slate-900">
                 <img src={coverImage} alt={annonce.title} loading="lazy" decoding="async" className="h-full w-full object-cover" />
                 <span className="absolute bottom-3 left-3 bg-slate-950/85 px-2.5 py-1 text-[9px] font-bold uppercase text-white sm:left-4">
-                  {publication.eyebrow || annonce.category}
+                  {publication.eyebrow ? <TranslatedText text={publication.eyebrow} /> : t(`annonces.categories.${annonce.category}`, annonce.category)}
                 </span>
               </div>
             )}
@@ -544,13 +544,13 @@ export default function AnnoncesPubliques() {
             </div>
 
             <div className="mt-4">
-              {publication.eyebrow && <p className="mb-1.5 truncate text-[10px] font-bold uppercase text-cyan-800">{publication.eyebrow}</p>}
+              {publication.eyebrow && <p className="mb-1.5 truncate text-[10px] font-bold uppercase text-cyan-800"><TranslatedText text={publication.eyebrow} /></p>}
               <h3 className="line-clamp-2 text-lg font-black leading-tight text-slate-950 sm:text-xl">
                 <TranslatedText text={annonce.title} />
               </h3>
               {publication.summary && (
                 <div className="mt-3 border-l-2 border-cyan-600 pl-3">
-                  <p className="mb-1 text-[9px] font-bold uppercase text-slate-400">Résumé</p>
+                  <p className="mb-1 text-[9px] font-bold uppercase text-slate-400"><TranslatedText text="Résumé" /></p>
                   <p className="line-clamp-4 whitespace-pre-wrap text-xs leading-5 text-slate-700">
                     <TranslatedText text={publication.summary} />
                   </p>

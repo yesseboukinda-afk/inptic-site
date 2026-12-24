@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Copy, Eye, Facebook, Heart, Linkedin, Mail, MessageCircle, Share2 } from 'lucide-react';
+import TranslatedText from '@/components/TranslatedText';
 
 type ArticleEngagementProps = {
   articleSlug: string;
@@ -164,7 +165,7 @@ export default function ArticleEngagement({ articleSlug, title, sharePath, showV
         {showViews && (
           <span className="inline-flex items-center gap-1.5" aria-label={`${counts.views} vues`}>
             <Eye size={15} aria-hidden="true" />
-            {counts.views} vues
+            {counts.views} <TranslatedText text="vues" />
           </span>
         )}
         <button
@@ -181,7 +182,7 @@ export default function ArticleEngagement({ articleSlug, title, sharePath, showV
             className="h-4 w-4"
             style={liked ? { filter: 'invert(24%) sepia(90%) saturate(1800%) hue-rotate(315deg)' } : undefined}
           />
-          J’aime ({counts.likes})
+          <TranslatedText text="J’aime" /> ({counts.likes})
         </button>
 
         <div className="relative ml-auto w-full sm:w-auto">
@@ -193,7 +194,7 @@ export default function ArticleEngagement({ articleSlug, title, sharePath, showV
             className="inline-flex min-h-8 items-center gap-1.5 border-l border-slate-200 pl-3 text-blue-900 transition hover:text-blue-700 sm:pl-4"
           >
             <Share2 size={14} aria-hidden="true" />
-            <span className="font-semibold">Partager</span>
+            <span className="font-semibold"><TranslatedText text="Partager" /></span>
             <span className="text-[10px] text-slate-500">{counts.shares}</span>
           </button>
         {shareOptionsOpen && (
@@ -205,7 +206,7 @@ export default function ArticleEngagement({ articleSlug, title, sharePath, showV
           >
             {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
               <button type="button" onClick={() => void shareWithDevice()} className="flex min-w-[58px] flex-col items-center gap-1 px-2 py-1.5 text-[10px] font-semibold text-slate-700 hover:bg-blue-50 hover:text-blue-800">
-                <Share2 size={20} aria-hidden="true" /> Appareil
+                <Share2 size={20} aria-hidden="true" /> <TranslatedText text="Appareil" />
               </button>
             )}
             <a href={`https://wa.me/?text=${shareText}`} target="_blank" rel="noopener noreferrer" onClick={() => { void track('share', 'whatsapp'); stopCountingFallbackShare(); }} className="flex min-w-[58px] flex-col items-center gap-1 px-2 py-1.5 text-[10px] font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">

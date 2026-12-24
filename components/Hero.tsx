@@ -9,7 +9,6 @@
 import {
   Search,
   ArrowRight,
-  Bot,
   Box,
   BookOpen,
   FileText,
@@ -33,12 +32,6 @@ import { useTranslation } from 'react-i18next';
  */
 
 const quickActions = [
-  {
-    key: 'bot',
-    label: 'INPTIC-Bot',
-    icon: Bot,
-    ariaLabel: 'Chat avec le bot INPTIC',
-  },
   {
     key: 'visit3d',
     label: 'Visite 3D',
@@ -1068,25 +1061,7 @@ export default function Hero() {
               );
             }
 
-            /**
-             * Bot.
-             */
-            return (
-              <div key={actionKey} className="flex min-w-0 flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedAction(actionKey);
-                    window.dispatchEvent(new Event('open-inptic-chat'));
-                  }}
-                  aria-label={localizedAriaLabel}
-                  className={actionButtonClassName}
-                >
-                  {actionIcon}
-                </button>
-                {actionLabel}
-              </div>
-            );
+            return null;
           },
         )}
 
@@ -1205,28 +1180,7 @@ export default function Hero() {
               );
             }
 
-            /**
-             * =================================================
-             * BOT
-             * =================================================
-             */
-
-            return (
-              <div key={actionKey} className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedAction(actionKey);
-                    window.dispatchEvent(new Event('open-inptic-chat'));
-                  }}
-                  className={actionButtonClassName}
-                  aria-label={localizedAriaLabel}
-                >
-                  {actionIcon}
-                </button>
-                {actionLabel}
-              </div>
-            );
+            return null;
           },
         )}
 

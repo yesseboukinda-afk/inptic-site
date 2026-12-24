@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
         targetLang === 'zh' ? 'Chinese (Simplified)' :
           targetLang === 'ar' ? 'Arabic' : 'English';
 
-    const systemPrompt = `You are a professional translator for the INPTIC university website. Translate the following French text into ${langName}. Preserve formatting, links, and line breaks. Return ONLY the translated text without commentary or quotes.`;
+    const systemPrompt = `You are a professional translator for the INPTIC digital school website. Translate the following source text into ${langName}. Preserve formatting, links, and line breaks. Use natural, accurate wording. Return ONLY the translated text without commentary or quotes.`;
 
     let apiKey = openAiKey;
     let endpoint = 'https://api.openai.com/v1/chat/completions';

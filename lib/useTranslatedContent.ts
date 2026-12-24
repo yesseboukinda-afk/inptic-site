@@ -8,12 +8,14 @@ export function useTranslatedContent(originalText: string, currentLang: string):
   const [translated, setTranslated] = useState(originalText);
 
   useEffect(() => {
-    if (!originalText || currentLang === 'fr') {
+    const normalizedLang = currentLang.split('-')[0].toLowerCase();
+    if (!originalText || normalizedLang === 'fr') {
       setTranslated(originalText);
       return;
     }
 
-    const cacheKey = `${currentLang}_${originalText}`;
+    const cacheKey = `${normalizedLang}_${originalText}`;
+    setTranslated(originalText);
 
     // 1. Vérifier la mémoire rapide
     if (translationCache.has(cacheKey)) {
@@ -38,7 +40,7 @@ export function useTranslatedContent(originalText: string, currentLang: string):
     fetch('/api/translate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: originalText, targetLang: currentLang }),
+      body: JSON.stringify({ text: originalText, targetLang: normalizedLang }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {

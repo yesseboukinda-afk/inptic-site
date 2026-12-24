@@ -5,6 +5,7 @@ import { AlertCircle, Code2, Cpu, Database, ExternalLink, Globe2, RefreshCw, Sea
 import ArticleEngagement from '@/components/ArticleEngagement';
 import { authClient } from '@/lib/auth-client';
 import { canAccessStaffService } from '@/lib/roles';
+import TranslatedText from '@/components/TranslatedText';
 
 type NewsItem = {
   id: string;
@@ -443,12 +444,12 @@ export default function PressNewsFeed() {
                 ) : (
                   <div className="grid h-full place-items-center text-cyan-800"><Globe2 size={32} aria-hidden="true" /></div>
                 )}
-                <span className="absolute bottom-3 left-3 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold uppercase text-white">{item.domain}</span>
+                <span className="absolute bottom-3 left-3 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold uppercase text-white"><TranslatedText text={item.domain} /></span>
               </div>
               <div className="flex flex-1 flex-col p-4">
-                <p className="text-[10px] font-medium text-slate-500">{item.date} · {item.source}{item.region ? ` · ${item.region}` : ''}</p>
-                <h3 className="mt-2 line-clamp-2 text-base font-bold leading-5 text-slate-950">{item.title}</h3>
-                <p className="mt-2 line-clamp-3 flex-1 text-xs leading-5 text-slate-600">{item.summary}</p>
+                <p className="text-[10px] font-medium text-slate-500">{item.date} · <TranslatedText text={item.source} />{item.region ? <> · <TranslatedText text={item.region} /></> : ''}</p>
+                <h3 className="mt-2 line-clamp-2 text-base font-bold leading-5 text-slate-950"><TranslatedText text={item.title} /></h3>
+                <p className="mt-2 line-clamp-3 flex-1 text-xs leading-5 text-slate-600"><TranslatedText text={item.summary} /></p>
                 <a href={item.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex items-center gap-1.5 border-t border-slate-100 pt-3 text-xs font-semibold text-cyan-800 hover:text-cyan-950">
                   Lire la source <ExternalLink size={13} aria-hidden="true" />
                 </a>
