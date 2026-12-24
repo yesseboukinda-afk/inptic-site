@@ -55,7 +55,7 @@ export default function PageVisibilityControl() {
 
   useEffect(() => {
     if (!loaded || isSuperAdmin) return;
-    if (visibilityStatus === 'ready' && !isHidden) return;
+    if (visibilityStatus !== 'ready' || !isHidden) return;
 
     const originalDisplays = new WeakMap<HTMLElement, string>();
 

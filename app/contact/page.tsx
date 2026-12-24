@@ -165,18 +165,14 @@ export default function Contact() {
                   <p className="mt-1">{t('public.listening')}</p>
                   {hoursStatus && (
                     <p
-                      className={`mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-bold ${
+                      className={`mt-2 text-sm font-bold ${
                         hoursStatus.isOpen
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-rose-50 text-rose-700'
+                          ? 'text-emerald-700'
+                          : 'text-rose-700'
                       }`}
                       role="status"
                       aria-live="polite"
                     >
-                      <span
-                        className={`h-2 w-2 rounded-full ${hoursStatus.isOpen ? 'bg-emerald-500' : 'bg-rose-500'}`}
-                        aria-hidden="true"
-                      />
                       {hoursStatus.label}
                     </p>
                   )}
@@ -185,15 +181,10 @@ export default function Contact() {
             </div>
 
             <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="p-6">
-                <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-600">Nous trouver</p>
-                <h3 className="mt-2 text-xl font-bold text-slate-900">Localisation de l’INPTIC</h3>
-                <p className="mt-1 text-sm text-slate-600">Feu tricolores Gros Bouquet, Libreville, Gabon</p>
-              </div>
               <iframe
                 title="Carte centrée sur l’INPTIC à Libreville"
                 src="https://www.google.com/maps?q=INPTIC%2C%20Libreville%2C%20Gabon&output=embed"
-                className="block h-72 w-full border-0"
+                className="block h-96 w-full border-0"
                 loading="lazy"
                 referrerPolicy="no-referrer-when-downgrade"
                 allowFullScreen

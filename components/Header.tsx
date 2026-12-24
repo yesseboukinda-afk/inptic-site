@@ -51,12 +51,12 @@ export default function Header() {
   const menuItems: MenuItem[] = [
     {
       id: 'bibliotheque',
-      label: 'Bibliothèque',
+      label: t('common.library', 'Bibliothèque'),
       href: '/bibliotheque',
-      description: 'Explorez le catalogue de livres et retrouvez vos ouvrages.',
+      description: t('common.libraryDescription', 'Explorez le catalogue de livres et retrouvez vos ouvrages'),
       submenu: [
-        { id: 'library-catalog', label: 'Explorer le catalogue', href: '/bibliotheque', description: '' },
-        { id: 'library-personal', label: 'Mon espace bibliothèque', href: '/bibliotheque/mon-espace', description: '' },
+        { id: 'library-catalog', label: t('common.exploreCatalog', 'Explorer le catalogue'), href: '/bibliotheque', description: '' },
+        { id: 'library-personal', label: t('common.libraryPersonal', 'Mon espace bibliothèque'), href: '/bibliotheque/mon-espace', description: '' },
       ],
     },
     {
@@ -293,7 +293,7 @@ export default function Header() {
         className="header-desktop-nav-link group/nav relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-125 focus:outline-none focus-visible:scale-125 focus-visible:ring-2 focus-visible:ring-cyan-300"
         style={{ ...desktopNavLinkStyle, color }}
       >
-        <Icon className="header-desktop-nav-icon" style={{ width: '22px', height: '20px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
+        <Icon className="header-desktop-nav-icon" style={{ width: '26px', height: '24px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
         <span className="header-desktop-nav-label" style={desktopNavLabelStyle} aria-hidden="true">{label}</span>
       </Link>
     );
@@ -446,7 +446,7 @@ export default function Header() {
         {renderDesktopNavLink('/actualites', t('common.news'), Newspaper)}
         {renderDesktopNavLink('/concours', t('common.concours', 'Concours'), Trophy)}
         {renderDesktopNavLink('/recherche/publications', t('common.publications', 'Publications'), BookOpen)}
-        {renderDesktopNavLink('/clubs', 'Clubs', Users)}
+        {renderDesktopNavLink('/clubs', t('common.clubs', 'Clubs'), Users)}
 
         {menuItems.filter((item) => !isPathHiddenFromUsers(item.href)).map((item) => {
           const Icon = menuIcons[item.id] || BookOpen;
@@ -474,7 +474,7 @@ export default function Header() {
                 className="header-desktop-nav-link group/nav relative flex shrink-0 items-center justify-center rounded-xl transition-all duration-200 hover:-translate-y-0.5 hover:scale-125 focus:outline-none focus-visible:scale-125 focus-visible:ring-2 focus-visible:ring-cyan-300"
                 style={{ ...desktopNavLinkStyle, color }}
               >
-                <Icon className="header-desktop-nav-icon" style={{ width: '22px', height: '20px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
+                <Icon className="header-desktop-nav-icon" style={{ width: '26px', height: '24px', flex: '0 0 auto' }} strokeWidth={1.8} aria-hidden="true" />
                 <span className="header-desktop-nav-label" style={desktopNavLabelStyle} aria-hidden="true">{item.label}</span>
                 {item.submenu && <ChevronDown size={9} aria-hidden="true" style={{ position: 'absolute', top: '1px', right: '1px' }} />}
               </Link>
@@ -1065,7 +1065,7 @@ export default function Header() {
             )}
             {!isPathHiddenFromUsers('/clubs') && (
               <Link href="/clubs" prefetch={true} onTouchStart={() => { void router.prefetch('/clubs'); }} className="block px-4 py-3 rounded-lg hover:bg-blue-50 active:bg-blue-100 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-blue-400 font-medium text-gray-900" onClick={() => setMobileMenuOpen(false)}>
-                Clubs
+                {t('common.clubs', 'Clubs')}
               </Link>
             )}
 

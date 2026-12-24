@@ -1069,9 +1069,8 @@ export default function ConcoursPage() {
                       </span>
 
                       {isEnCours && (
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                          En cours
+                        <span className="text-xs font-bold text-emerald-700">
+                          {t('concoursPage.inProgress', 'En cours')}
                         </span>
                       )}
 

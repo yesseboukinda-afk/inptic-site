@@ -7,6 +7,8 @@ import LibraryBookCard, { type LibraryBookCardData } from '@/components/library/
 import StatusAnimation from '@/components/StatusAnimation';
 import { authClient } from '@/lib/auth-client';
 import { isSuperAdminRole } from '@/lib/roles';
+import { useTranslation } from 'react-i18next';
+import TranslatedText from '@/components/TranslatedText';
 
 type CatalogResponse = {
   books: LibraryBookCardData[];
@@ -23,6 +25,7 @@ type CatalogResponse = {
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
 export default function LibraryPage() {
+  const { t } = useTranslation();
   const [result, setResult] = useState<CatalogResponse>({
     books: [], featuredBooks: [], total: 0, totalPublicBooks: 0, totalDownloads: 0, page: 1, pageCount: 1, categories: [], languages: [],
   });
@@ -98,20 +101,20 @@ export default function LibraryPage() {
           <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end">
             <div className="max-w-3xl">
               <span className="inline-flex items-center gap-2 border border-cyan-300/30 bg-cyan-200/10 px-3 py-1.5 text-sm font-semibold text-cyan-100">
-                <Library size={16} aria-hidden="true" /> Ressources documentaires INPTIC
+                <Library size={16} aria-hidden="true" /> {t('library.resourceLabel', 'Ressources documentaires INPTIC')}
               </span>
-              <h1 className="mt-5 text-4xl font-black tracking-tight sm:text-5xl">La bibliothèque numérique</h1>
+              <h1 className="mt-5 text-4xl font-black tracking-tight sm:text-5xl">{t('library.title', 'La bibliothèque numérique')}</h1>
               <p className="mt-4 max-w-2xl text-base leading-7 text-slate-200">
-                Explorez les ouvrages et reprenez votre lecture depuis votre espace personnel.
+                {t('library.intro', 'Explorez les ouvrages et reprenez votre lecture depuis votre espace personnel.')}
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
               <Link href="/bibliotheque/mon-espace" className="inline-flex min-h-11 items-center gap-2 border border-white/30 px-4 py-2.5 text-sm font-bold hover:bg-white/10">
-                <BookOpen size={17} aria-hidden="true" /> Mon espace
+                <BookOpen size={17} aria-hidden="true" /> {t('library.personalSpace', 'Mon espace')}
               </Link>
               {hasAdminAccess && (
                 <Link href="/bibliotheque/admin" className="inline-flex min-h-11 items-center gap-2 bg-amber-400 px-4 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300">
-                  <ShieldCheck size={17} aria-hidden="true" /> Administration
+                  <ShieldCheck size={17} aria-hidden="true" /> {t('library.administration', 'Administration')}
                 </Link>
               )}
             </div>

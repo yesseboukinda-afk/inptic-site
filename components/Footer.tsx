@@ -27,7 +27,7 @@ export default function Footer() {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setNewsletterError(true);
       setNewsletterMessage(
-        "Veuillez saisir une adresse e-mail valide."
+        t("footer.validEmail")
       );
       return;
     }
@@ -57,14 +57,14 @@ export default function Footer() {
 
       setNewsletterMessage(
         data.message ||
-          "Inscription confirmée ! Consultez votre boîte e-mail."
+          t("footer.confirmed")
       );
     } catch (error) {
       setNewsletterError(true);
       setNewsletterMessage(
         error instanceof Error
           ? error.message
-          : "Impossible d’enregistrer votre inscription. Veuillez réessayer."
+          : t("footer.registrationFailed")
       );
     } finally {
       setIsSubmitting(false);
@@ -114,7 +114,7 @@ export default function Footer() {
                   href="/institut/gouvernance"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  Gouvernance
+                  {t("footer.governance")}
                 </a>
               </li>
 
@@ -178,7 +178,7 @@ export default function Footer() {
           {/* Liens rapides publics */}
           <div>
             <h3 className="text-sm font-bold uppercase tracking-[0.16em] text-white">
-              Liens rapides
+              {t("footer.quickLinks")}
             </h3>
 
             <ul className="mt-4 space-y-2 text-sm text-slate-300">
@@ -217,7 +217,7 @@ export default function Footer() {
                   href="/actualites"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  Actualités
+                  {t("common.news")}
                 </a>
               </li>
 
@@ -226,7 +226,7 @@ export default function Footer() {
                   href="/recherche/publications"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  Publications
+                  {t("common.publications")}
                 </a>
               </li>
 
@@ -235,7 +235,7 @@ export default function Footer() {
                   href="/clubs"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  Clubs
+                  {t("common.clubs")}
                 </a>
               </li>
 
@@ -244,7 +244,7 @@ export default function Footer() {
                   href="/alumni"
                   className="transition-colors duration-200 hover:text-[#D4AF37]"
                 >
-                  Alumni
+                  {t("footer.alumni")}
                 </a>
               </li>
             </ul>
@@ -283,8 +283,8 @@ export default function Footer() {
                 type="submit"
                 disabled={isSubscribed || isSubmitting}
                 className="mobile-icon-action inline-flex h-[48px] shrink-0 items-center justify-center rounded-xl bg-[#D4AF37] px-4 py-3 text-sm font-semibold text-slate-900 transition hover:bg-[#c89d2c] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]/50"
-                aria-label="S’inscrire à la newsletter"
-                title="S’inscrire à la newsletter"
+                aria-label={t("footer.subscribeLabel")}
+                title={t("footer.subscribeLabel")}
               >
                 {isSubmitting ? (
                   <svg
@@ -313,7 +313,7 @@ export default function Footer() {
                 )}
 
                 <span className="btn-label whitespace-nowrap">
-                  {isSubscribed ? t("footer.subscribed") : isSubmitting ? "Envoi…" : t("footer.subscribe")}
+                  {isSubscribed ? t("footer.subscribed") : isSubmitting ? t("footer.sending") : t("footer.subscribe")}
                 </span>
               </button>
             </form>
@@ -325,7 +325,7 @@ export default function Footer() {
                 aria-live="polite"
               >
                 <span className="inline-block h-2 w-2 shrink-0 animate-pulse rounded-full bg-[#F4D06F]" aria-hidden="true" />
-                Veuillez patienter pendant l’enregistrement de votre inscription…
+                {t("footer.sendingWait")}
               </p>
             )}
 
@@ -378,7 +378,7 @@ export default function Footer() {
                 href="/bibliotheque/mentions-legales"
                 className="transition-colors duration-200 hover:text-[#D4AF37]"
               >
-                Mentions légales de la bibliothèque
+                {t("footer.libraryLegal")}
               </a>
 
               <button

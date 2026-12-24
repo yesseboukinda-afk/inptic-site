@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { BookOpen, Download } from 'lucide-react';
 import { useState } from 'react';
 import LibraryDownloadButton from './LibraryDownloadButton';
+import TranslatedText from '@/components/TranslatedText';
 
 export type LibraryBookCardData = {
   id: string;
@@ -64,8 +65,8 @@ export default function LibraryBookCard({
           </div>
         </div>
         <Link href={`/bibliotheque/lecture?id=${encodeURIComponent(book.id)}`} className="group block px-1">
-          <h3 className="mt-2 truncate text-xs font-bold text-slate-800 group-hover:text-cyan-800 sm:text-sm" title={book.title}>{book.title}</h3>
-          <p className="mt-0.5 truncate text-[11px] text-slate-500 sm:text-xs" title={book.author || 'Auteur inconnu'}>{book.author || 'Auteur inconnu'}</p>
+          <h3 className="mt-2 truncate text-xs font-bold text-slate-800 group-hover:text-cyan-800 sm:text-sm" title={book.title}><TranslatedText text={book.title} /></h3>
+          <p className="mt-0.5 truncate text-[11px] text-slate-500 sm:text-xs" title={book.author || 'Auteur inconnu'}><TranslatedText text={book.author || 'Auteur inconnu'} /></p>
           <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-500 sm:text-xs" aria-label={`${book.downloadCount} téléchargements`}>
             <Download size={12} aria-hidden="true" />
             {book.downloadCount.toLocaleString('fr-FR')} téléchargement{book.downloadCount === 1 ? '' : 's'}
