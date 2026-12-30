@@ -11,17 +11,32 @@ export const AUTH_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
 export const AUTH_INACTIVITY_TTL_SECONDS = 25 * 60;
 let sessionActivitySchemaPromise: Promise<void> | null = null;
 
-async function ensureSessionActivityColumn() {
+async function ensureSessionActivityColumn(): Promise<boolean> {
   if (!sessionActivitySchemaPromise) {
     sessionActivitySchemaPromise = getPostgresPool().query(
       `ALTER TABLE public.app_sessions
        ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
     ).then(() => undefined).catch((error) => {
       sessionActivitySchemaPromise = null;
-      throw error;
+      console.error('[auth] Impossible d’ajouter last_activity_at:', error);
     });
   }
   await sessionActivitySchemaPromise;
+
+  try {
+    const result = await getPostgresPool().query(
+      `SELECT 1
+       FROM information_schema.columns
+       WHERE table_schema = 'public'
+         AND table_name = 'app_sessions'
+         AND column_name = 'last_activity_at'
+       LIMIT 1`,
+    );
+    return (result.rowCount ?? 0) > 0;
+  } catch (error) {
+    console.error('[auth] Impossible de vérifier last_activity_at:', error);
+    return false;
+  }
 }
 
 export type AuthUser = {
@@ -144,20 +159,31 @@ export async function getAuthenticatedUserFromToken(token: string | undefined): 
   if (!token) return null;
 
   const pool = getPostgresPool();
-  await ensureSessionActivityColumn();
+  const hasActivityColumn = await ensureSessionActivityColumn();
 
   const tokenHash = hashOpaqueToken(token);
-  const result = await pool.query<AuthUserRow>(
-    `SELECT u.id, u.email, u.role, u.user_metadata
-     FROM public.app_sessions s
-     JOIN public.app_users u ON u.id = s.user_id
-     WHERE s.token_hash = $1
-       AND s.revoked_at IS NULL
-       AND s.expires_at > NOW()
-       AND s.last_activity_at > NOW() - ($2 * INTERVAL '1 second')
-     LIMIT 1`,
-    [tokenHash, AUTH_INACTIVITY_TTL_SECONDS],
-  );
+  const result = hasActivityColumn
+    ? await pool.query<AuthUserRow>(
+        `SELECT u.id, u.email, u.role, u.user_metadata
+         FROM public.app_sessions s
+         JOIN public.app_users u ON u.id = s.user_id
+         WHERE s.token_hash = $1
+           AND s.revoked_at IS NULL
+           AND s.expires_at > NOW()
+           AND s.last_activity_at > NOW() - ($2 * INTERVAL '1 second')
+         LIMIT 1`,
+        [tokenHash, AUTH_INACTIVITY_TTL_SECONDS],
+      )
+    : await pool.query<AuthUserRow>(
+        `SELECT u.id, u.email, u.role, u.user_metadata
+         FROM public.app_sessions s
+         JOIN public.app_users u ON u.id = s.user_id
+         WHERE s.token_hash = $1
+           AND s.revoked_at IS NULL
+           AND s.expires_at > NOW()
+         LIMIT 1`,
+        [tokenHash],
+      );
 
   if (!result.rows[0]) {
     await pool.query(
@@ -169,12 +195,14 @@ export async function getAuthenticatedUserFromToken(token: string | undefined): 
     return null;
   }
 
-  await pool.query(
-    `UPDATE public.app_sessions
-     SET last_activity_at = NOW()
-     WHERE token_hash = $1`,
-    [tokenHash],
-  );
+  if (hasActivityColumn) {
+    await pool.query(
+      `UPDATE public.app_sessions
+       SET last_activity_at = NOW()
+       WHERE token_hash = $1`,
+      [tokenHash],
+    );
+  }
   return mapUser(result.rows[0]);
 }
 
