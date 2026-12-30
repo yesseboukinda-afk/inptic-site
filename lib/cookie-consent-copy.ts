@@ -18,7 +18,7 @@ export const cookieConsentCopy = {
     customize: 'Personnaliser',
     saveChoices: 'Enregistrer',
     privacy: 'Politique de confidentialité',
-    privacyDetails: 'Le cookie nécessaire inptic_session sert à authentifier votre compte et expire après 30 jours. Le cookie inptic_cookie_consent mémorise vos préférences pendant 6 mois. Les cookies inptic_analytics_id et inptic_club_voter sont nécessaires aux fonctions de like et mémorisent une seule interaction par visiteur pendant un an. inptic_oauth_state sécurise temporairement une connexion Google pendant 10 minutes.',
+    privacyDetails: 'Le cookie nécessaire inptic_session sert à authentifier votre compte pendant 30 jours maximum et ferme automatiquement la session après 25 minutes d’inactivité. Le cookie inptic_cookie_consent mémorise vos préférences pendant 6 mois. Les cookies inptic_analytics_id et inptic_club_voter sont nécessaires aux fonctions de like et mémorisent une seule interaction par visiteur pendant un an. inptic_oauth_state sécurise temporairement une connexion Google pendant 10 minutes.',
     settings: 'Cookies',
     saveError: 'Votre choix n’a pas pu être mémorisé par le navigateur. Vérifiez ses paramètres de cookies et réessayez.',
   },

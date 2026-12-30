@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS public.app_sessions (
   user_id UUID NOT NULL REFERENCES public.app_users(id) ON DELETE CASCADE,
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   revoked_at TIMESTAMPTZ
 );
 

@@ -32,6 +32,9 @@ async function request<T>(path: string, method: 'GET' | 'POST', body?: unknown):
 
 function notify(event: AuthEvent, session: Session | null) {
   for (const listener of listeners) listener(event, session);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('auth-state-changed'));
+  }
 }
 
 export const authClient = {

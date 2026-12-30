@@ -74,6 +74,25 @@ html {
   animation: catalogue-download-pulse 2.4s ease-in-out infinite;
 }
 
+.prime-video-shell {
+  border-radius: 12px !important;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: #080d17;
+  box-shadow: 0 24px 65px rgba(2, 6, 23, 0.28);
+}
+
+.prime-video-screen {
+  border-radius: 11px 11px 0 0 !important;
+  background:
+    radial-gradient(circle at 50% 20%, rgba(14, 165, 233, 0.12), transparent 36%),
+    #050816;
+}
+
+.prime-video-controls {
+  border-radius: 0 0 11px 11px !important;
+  background: linear-gradient(180deg, #111827 0%, #080d17 100%);
+}
+
 .catalogue-download-button:hover {
   animation-play-state: paused;
   transform: translateY(-2px);

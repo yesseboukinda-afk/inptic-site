@@ -8,6 +8,21 @@ import { getPostgresPool } from '@/lib/postgres';
 const scrypt = promisify(scryptCallback);
 export const AUTH_COOKIE_NAME = 'inptic_session';
 export const AUTH_SESSION_TTL_SECONDS = 60 * 60 * 24 * 30;
+export const AUTH_INACTIVITY_TTL_SECONDS = 25 * 60;
+let sessionActivitySchemaPromise: Promise<void> | null = null;
+
+async function ensureSessionActivityColumn() {
+  if (!sessionActivitySchemaPromise) {
+    sessionActivitySchemaPromise = getPostgresPool().query(
+      `ALTER TABLE public.app_sessions
+       ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`,
+    ).then(() => undefined).catch((error) => {
+      sessionActivitySchemaPromise = null;
+      throw error;
+    });
+  }
+  await sessionActivitySchemaPromise;
+}
 
 export type AuthUser = {
   id: string;
@@ -128,15 +143,39 @@ export async function getAuthenticatedUser(request: NextRequest): Promise<AuthUs
 export async function getAuthenticatedUserFromToken(token: string | undefined): Promise<AuthUser | null> {
   if (!token) return null;
 
-  const result = await getPostgresPool().query<AuthUserRow>(
+  const pool = getPostgresPool();
+  await ensureSessionActivityColumn();
+
+  const tokenHash = hashOpaqueToken(token);
+  const result = await pool.query<AuthUserRow>(
     `SELECT u.id, u.email, u.role, u.user_metadata
      FROM public.app_sessions s
      JOIN public.app_users u ON u.id = s.user_id
-     WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+     WHERE s.token_hash = $1
+       AND s.revoked_at IS NULL
+       AND s.expires_at > NOW()
+       AND s.last_activity_at > NOW() - ($2 * INTERVAL '1 second')
      LIMIT 1`,
-    [hashOpaqueToken(token)],
+    [tokenHash, AUTH_INACTIVITY_TTL_SECONDS],
   );
-  return result.rows[0] ? mapUser(result.rows[0]) : null;
+
+  if (!result.rows[0]) {
+    await pool.query(
+      `UPDATE public.app_sessions
+       SET revoked_at = NOW()
+       WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [tokenHash],
+    );
+    return null;
+  }
+
+  await pool.query(
+    `UPDATE public.app_sessions
+     SET last_activity_at = NOW()
+     WHERE token_hash = $1`,
+    [tokenHash],
+  );
+  return mapUser(result.rows[0]);
 }
 
 export async function findAuthUserById(client: PoolClient, id: string) {

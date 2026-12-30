@@ -11,6 +11,7 @@ const PUBLIC_BUCKETS = new Set([
   'publications-docs',
   'rh-photos',
   'site-media',
+  'student-projects',
 ]);
 
 export async function GET(

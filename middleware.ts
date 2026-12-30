@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isSuperAdminRole } from '@/lib/roles';
 
 const BLOCKED_PATH_PATTERNS = [
   /(?:^|\/)\.env(?:[.-]|$)/i,
@@ -8,12 +9,57 @@ const BLOCKED_PATH_PATTERNS = [
   /\.(?:sql|sh|bash|sqlite|sqlite3|db|pem|key|crt|csr|log|bak|swp|env)$/i,
 ];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
 
   for (const pattern of BLOCKED_PATH_PATTERNS) {
     if (pattern.test(pathname)) {
       return new NextResponse(null, { status: 404 });
+    }
+  }
+
+  if (!pathname.startsWith('/api/') && pathname !== '/sitemap.xml' && pathname !== '/robots.txt') {
+    try {
+      const cookie = request.headers.get('cookie');
+      const headers = cookie ? { cookie } : undefined;
+      const [visibilityResponse, sessionResponse] = await Promise.all([
+        fetch(new URL('/api/site-visibility', request.nextUrl.origin), {
+          cache: 'no-store',
+          headers,
+        }),
+        fetch(new URL('/api/auth/session', request.nextUrl.origin), {
+          cache: 'no-store',
+          headers,
+        }),
+      ]);
+
+      if (visibilityResponse.ok) {
+        const visibilityPayload = await visibilityResponse.json().catch(() => ({})) as { hiddenPaths?: unknown };
+        const sessionPayload = await sessionResponse.ok
+          ? await sessionResponse.json().catch(() => ({})) as { session?: { user?: { app_metadata?: { role?: unknown } } } | null }
+          : {};
+        const role = sessionPayload.session?.user?.app_metadata?.role;
+
+        if (!isSuperAdminRole(role)) {
+          const hiddenPaths = Array.isArray(visibilityPayload.hiddenPaths)
+            ? visibilityPayload.hiddenPaths.filter((path): path is string => typeof path === 'string')
+            : [];
+          const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+          const isHidden = hiddenPaths.some((path) =>
+            path === '/' ? normalizedPath === '/' : normalizedPath === path || normalizedPath.startsWith(`${path}/`)
+          );
+
+          if (isHidden) {
+            const maintenanceResponse = NextResponse.rewrite(
+              new URL('/page-maintenance', request.nextUrl.origin),
+            );
+            maintenanceResponse.headers.set('X-Robots-Tag', 'noindex, nofollow');
+            return maintenanceResponse;
+          }
+        }
+      }
+    } catch (error) {
+      console.error('[middleware] Page visibility check failed:', error instanceof Error ? error.message : 'UNKNOWN_ERROR');
     }
   }
 

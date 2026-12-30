@@ -270,20 +270,20 @@ export default function TrainingCatalog() {
 
         {message && <p role="status" className="mt-4 text-sm text-slate-600">{message}</p>}
         <section className="mt-10" aria-labelledby="training-video-title">
-          <div className="mx-auto max-w-4xl overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-[0_24px_60px_rgba(15,23,42,0.16)]">
-            <header className="flex flex-col gap-3 border-b border-white/10 px-5 py-5 text-white sm:px-7 md:flex-row md:items-end md:justify-between">
+          <div className="prime-video-shell mx-auto max-w-5xl overflow-hidden">
+            <header className="flex flex-col gap-3 px-5 py-5 text-white sm:px-7 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-300">INPTIC · {t('training.presentation', 'Présentation générale')}</p>
                 <h3 id="training-video-title" className="mt-2 text-2xl font-black md:text-3xl">{t('training.discover', 'Découvrez nos formations')}</h3>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">{t('training.discoverIntro', 'Explorez les spécialités, les débouchés et les parcours proposés par l’Institut dans une présentation complète.')}</p>
               </div>
-              <div className="flex items-center gap-2 self-start rounded-full border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 md:self-auto">
+              <div className="flex items-center gap-2 self-start rounded-full border border-cyan-300/20 bg-cyan-300/10 px-3 py-2 text-xs font-bold text-cyan-100 md:self-auto">
                 <Video size={15} className="text-cyan-300" aria-hidden="true" />
                 {t('training.officialCatalog', 'Catalogue officiel')}
               </div>
             </header>
           <div className="grid items-stretch gap-0 lg:grid-cols-[minmax(0,1fr)_260px]">
-            <div className="relative aspect-[16/8] overflow-hidden bg-slate-950 sm:aspect-[16/7.5] lg:aspect-[16/7]">
+            <div className="prime-video-screen relative aspect-video overflow-hidden">
               {loading ? (
                 <div role="status" className="absolute inset-0 flex items-center justify-center gap-2 text-sm text-slate-300"><Loader2 size={18} className="animate-spin" aria-hidden="true" />{t('training.loadingVideo', 'Chargement de la vidéo…')}</div>
               ) : featuredVideo ? (() => {
@@ -350,8 +350,19 @@ export default function TrainingCatalog() {
             </aside>
           </div>
             {featuredVideo && (
-              <footer className="border-t border-white/10 px-5 py-3 text-sm font-semibold text-slate-300 sm:px-7">
-                <TranslatedText text={featuredVideo.title} />
+              <footer className="prime-video-controls border-t border-white/10 px-5 py-3 text-white sm:px-7">
+                <div className="mb-2 h-1 w-full overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full w-[18%] rounded-full bg-cyan-400" />
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <PlayCircle size={20} className="text-cyan-300" aria-hidden="true" />
+                    <span className="max-w-[22rem] truncate text-sm font-semibold text-slate-100">
+                      <TranslatedText text={featuredVideo.title} />
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-xs font-medium text-slate-400">INPTIC</span>
+                </div>
               </footer>
             )}
           </div>

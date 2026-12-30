@@ -12,6 +12,7 @@ import { PWAInstallProvider } from "@/components/PWAInstallProvider";
 import CookieConsent from "@/components/CookieConsent";
 import PageVisibilityControl from "@/components/PageVisibilityControl";
 import PWAStartupLoader from "@/components/PWAStartupLoader";
+import AuthInactivityGuard from "@/components/AuthInactivityGuard";
 
 export const metadata = {
   title:
@@ -41,6 +42,7 @@ export default function RootLayout({
           <I18nProvider>
             <PWARegister />
             <PWAStartupLoader />
+            <AuthInactivityGuard />
 
             <Header />
             <PageVisibilityControl />

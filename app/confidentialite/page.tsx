@@ -80,7 +80,7 @@
                  <table>
                    <thead><tr><th>Cookie / technologie</th><th>Finalité</th><th>Durée</th></tr></thead>
                    <tbody>
-                     <tr><td><code>inptic_session</code></td><td>Authentification et maintien de votre session</td><td>30 jours</td></tr>
+                     <tr><td><code>inptic_session</code></td><td>Authentification et maintien de votre session</td><td>30 jours maximum, déconnexion après 25 minutes d’inactivité</td></tr>
                      <tr><td><code>inptic_cookie_consent</code></td><td>Mémorisation de votre choix de consentement</td><td>6 mois</td></tr>
                      <tr><td><code>inptic_analytics_id</code></td><td>Identification nécessaire pour liker puis retirer un like sur une actualité</td><td>1 an</td></tr>
                      <tr><td><code>inptic_club_voter</code></td><td>Mémorisation du vote pour éviter les doubles likes sur les clubs</td><td>1 an</td></tr>

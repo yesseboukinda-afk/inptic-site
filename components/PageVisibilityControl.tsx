@@ -42,9 +42,11 @@ export default function PageVisibilityControl() {
     };
     void sync();
     window.addEventListener('auth-state-changed', sync);
+    window.addEventListener('site-visibility-changed', sync);
     return () => {
       active = false;
       window.removeEventListener('auth-state-changed', sync);
+      window.removeEventListener('site-visibility-changed', sync);
     };
   }, [pathname]);
 
